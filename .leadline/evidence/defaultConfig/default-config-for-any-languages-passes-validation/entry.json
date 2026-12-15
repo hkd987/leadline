@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "symbol": "defaultConfig",
+  "language": "typescript",
+  "file": "packages/core/src/config.ts",
+  "ruleId": "default-config-for-any-languages-passes-validation",
+  "rule": "The default config for any languages passes validation",
+  "pattern": "total",
+  "sourceHash": "sha256:7c142e0cebdf538ef4313b261d616c1c39eff42026b04309a6dc8d2b109780a6",
+  "ruleHash": "sha256:6f6f115cee23a11403833b93046829d60450c13167912db02acb247200808d83",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "defaultConfig_ok",
+  "codeProofCommit": "cfc4616452dbd273e2a14286441f40b89d174c9f",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/defaultConfig/default-config-for-any-languages-passes-validation",
+  "recordedAt": "2026-12-15T13:43:37.957Z",
+  "durationSeconds": 397
+}

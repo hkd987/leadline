@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "symbol": "encodeConfig",
+  "language": "typescript",
+  "file": "packages/core/src/config.ts",
+  "ruleId": "decoding-encoded-config-returns-original-config",
+  "rule": "Decoding an encoded config returns the original config",
+  "pattern": "round-trip",
+  "sourceHash": "sha256:4b4cce16e39898278a03238b1b702b5bb8055224113abee403f885577b1f236e",
+  "ruleHash": "sha256:3ae229192ad4ccdc7114fbf07bb32757a4afded8a55e1a7b7cd8d758148774c0",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "encodeConfig_ok",
+  "codeProofCommit": "cfc4616452dbd273e2a14286441f40b89d174c9f",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/encodeConfig/decoding-encoded-config-returns-original-config",
+  "recordedAt": "2026-12-15T13:35:42.204Z",
+  "durationSeconds": 1172
+}
