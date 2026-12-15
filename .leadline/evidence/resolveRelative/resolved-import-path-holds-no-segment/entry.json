@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "symbol": "resolveRelative",
+  "language": "typescript",
+  "file": "packages/core/src/lint.ts",
+  "ruleId": "resolved-import-path-holds-no-segment",
+  "rule": "A resolved import path holds no . or .. segment",
+  "pattern": "bounds",
+  "sourceHash": "sha256:f26e53b09d99dd4f16098cabbf70f52750eda325614f564806f3177a4b0b2ae5",
+  "ruleHash": "sha256:86926b4dfb3517eecfb5409f6e2c64e1c1fe0290d887326920038c8d75757070",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "resolveRelative_ok",
+  "codeProofCommit": "cfc4616452dbd273e2a14286441f40b89d174c9f",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/resolveRelative/resolved-import-path-holds-no-segment",
+  "recordedAt": "2026-12-15T13:35:28.182Z",
+  "durationSeconds": 900
+}

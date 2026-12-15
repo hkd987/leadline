@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "symbol": "evidencePath",
+  "language": "typescript",
+  "file": "packages/core/src/paths.ts",
+  "ruleId": "evidence-paths-lie-in-evidence-folder-end-with-rule-id",
+  "rule": "Evidence paths lie in the evidence folder and end with the rule id",
+  "pattern": "bounds",
+  "sourceHash": "sha256:068f451d2700699aa4aac30b624030a0edd3ae9d5f097af380ecf8025993065d",
+  "ruleHash": "sha256:e531bcf8862343e08c909305f22fe569c8cba07484a0e4c9e631646185276a76",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "evidencePath_ok",
+  "codeProofCommit": "cfc4616452dbd273e2a14286441f40b89d174c9f",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/evidencePath/evidence-paths-lie-in-evidence-folder-end-with-rule-id",
+  "recordedAt": "2026-12-15T13:36:59.326Z",
+  "durationSeconds": 1800
+}

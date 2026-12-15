@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "symbol": "slugify",
+  "language": "typescript",
+  "file": "packages/core/src/text.ts",
+  "ruleId": "every-slug-valid-rule-id",
+  "rule": "Every slug is a valid rule id",
+  "pattern": "bounds",
+  "sourceHash": "sha256:441a2c9bc7614a9a6548665e8d0c7e1203013955f7bf8e9b0ed86ee521900686",
+  "ruleHash": "sha256:cbfaafd51140c2c48f3f5c7407c8c74a3e83ea52d0e1685f8cfbf47dc1b760fb",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "slugify_ok",
+  "codeProofCommit": "cfc4616452dbd273e2a14286441f40b89d174c9f",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/slugify/every-slug-valid-rule-id",
+  "recordedAt": "2026-12-15T13:43:22.828Z",
+  "durationSeconds": 1500
+}

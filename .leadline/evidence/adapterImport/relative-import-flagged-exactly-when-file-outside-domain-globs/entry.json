@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "symbol": "adapterImport",
+  "language": "typescript",
+  "file": "packages/core/src/lint.ts",
+  "ruleId": "relative-import-flagged-exactly-when-file-outside-domain-globs",
+  "rule": "A relative import is flagged exactly when its file is outside the domain globs",
+  "pattern": "total",
+  "sourceHash": "sha256:8e44f66d9e02d697df8608e582d1c12efaa1aaa346141b9902c46802d472a9cb",
+  "ruleHash": "sha256:910a97dd6f0891c0a90824c6c7c3931ec74a375be0fba8f9842da73e43054cf8",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "adapterImport_ok",
+  "codeProofCommit": "cfc4616452dbd273e2a14286441f40b89d174c9f",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/adapterImport/relative-import-flagged-exactly-when-file-outside-domain-globs",
+  "recordedAt": "2026-12-15T13:39:01.185Z",
+  "durationSeconds": 900
+}

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "symbol": "matchSymbol",
+  "language": "typescript",
+  "file": "packages/core/src/symbols.ts",
+  "ruleId": "reference-resolves-only-when-exactly-one-declaration-matches",
+  "rule": "A reference resolves only when exactly one declaration matches it",
+  "pattern": "total",
+  "sourceHash": "sha256:03e65f4255aa3d58e78220d777d3d0933cdf8c8ff51266d2f159793e57f40477",
+  "ruleHash": "sha256:9bc48e04e27d0aa56b6260c69c26d035157184e6dfa3c7d8bd697734a64ad227",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "matchSymbol_ok",
+  "codeProofCommit": "cfc4616452dbd273e2a14286441f40b89d174c9f",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/matchSymbol/reference-resolves-only-when-exactly-one-declaration-matches",
+  "recordedAt": "2026-12-15T13:36:18.499Z",
+  "durationSeconds": 1200
+}
