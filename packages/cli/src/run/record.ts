@@ -6,7 +6,7 @@ import type { ExitCode } from '../commands.ts';
 import { EXIT } from '../commands.ts';
 import type { Deps } from '../deps.ts';
 import type { Analysis, Project } from '../project.ts';
-import { locateBreeze, open } from '../project.ts';
+import { PIN_FIX, locateCodeProof, open, pinMismatch } from '../project.ts';
 import { STATE_TEXT, formatProblem, json, plural } from '../report.ts';
 
 /** The rule a run is for: `--rule symbol#rule-id`, else the run folder's name as `plan` gave it. */
@@ -63,9 +63,14 @@ export async function record(inv: Invocation, deps: Deps): Promise<ExitCode> {
     deps.output.err(options);
     return EXIT.usage;
   }
-  const breezeDir = locateBreeze(deps, project, inv.flags.get('code-proof'));
-  if (!breezeDir.ok) {
-    deps.output.err(breezeDir.error);
+  const copy = await locateCodeProof(deps, project, inv.flags.get('code-proof'));
+  if (!copy.ok) {
+    deps.output.err(copy.error);
+    return EXIT.usage;
+  }
+  const mismatch = copy.value === undefined ? 'no code-proof copy found to confirm the pinned commit with.' : pinMismatch(project, copy.value);
+  if (mismatch !== undefined && !inv.flags.has('any-code-proof')) {
+    deps.output.err(`Not recorded: ${mismatch} ${PIN_FIX} To record with this copy anyway, pass --any-code-proof.`);
     return EXIT.usage;
   }
   const absoluteRun = deps.fileSystem(deps.cwd).absolute(runDir);
@@ -113,8 +118,8 @@ export async function record(inv: Invocation, deps: Deps): Promise<ExitCode> {
     ...(run.value.result === 'refuted' ? { counterexample: counterexample(run.value, options.regressionTest) } : {}),
     lane: 'breeze',
     ...(run.value.theorem === undefined ? {} : { theorem: run.value.theorem }),
-    codeProofCommit: project.config.codeProof.commit,
-    leanToolchain: (breezeDir.value === undefined ? undefined : deps.toolchain(breezeDir.value)) ?? 'unknown',
+    codeProofCommit: copy.value?.commit ?? 'unknown',
+    leanToolchain: (copy.value === undefined ? undefined : deps.toolchain(copy.value.breeze)) ?? 'unknown',
     evidencePath: path,
     recordedAt: deps.clock.now(),
     ...(options.duration === undefined ? {} : { durationSeconds: options.duration }),

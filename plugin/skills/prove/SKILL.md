@@ -21,9 +21,10 @@ far as `LEDGER.md` argues the encoding matches the source.
 2. **code-proof.** This skill drives code-proof's Breeze lane, so the code-proof skill must be installed
    (`/plugin marketplace add facebookresearch/code-proof`, then `/plugin install code-proof@code-proof`).
    Leadline also needs a checkout of code-proof at the commit `leadline.json` pins, to read the Lean
-   toolchain and to re-check proofs: run `<this skill's folder>/../../bin/fetch-code-proof.sh` once if
-   `.leadline/code-proof` is missing. Pass `--code-proof <dir>` to `record` and `verify` when it lives
-   elsewhere.
+   toolchain and to re-check proofs: run `<this skill's folder>/../../bin/fetch-code-proof.sh` if
+   `.leadline/code-proof` is missing, and again whenever `record` or `verify` says the copy is not at
+   the pinned commit (`record` refuses such a copy; `verify` warns). Pass `--code-proof <dir>` to
+   `record` and `verify` when the checkout lives elsewhere.
 3. **Lean.** If `lake --version` fails, run
    `<this skill's folder>/../../bin/install-lean.sh .leadline/code-proof/skills/code-proof/breeze`.
 4. **A sandbox.** Breeze compiles and runs the code it checks, through difftests and replays. Work in a

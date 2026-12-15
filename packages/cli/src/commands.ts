@@ -24,7 +24,7 @@ const CODE_PROOF_FLAG: FlagDef = {
 };
 
 /** The code-proof commit Leadline is tested with; `init` pins it. */
-export const CODE_PROOF_COMMIT = '9cbd5975b9fc52908368241c27036e5a1c44b74c';
+export const CODE_PROOF_COMMIT = 'cfc4616452dbd273e2a14286441f40b89d174c9f';
 
 export const COMMANDS: readonly CommandDef[] = [
   {
@@ -52,6 +52,10 @@ export const COMMANDS: readonly CommandDef[] = [
       { name: 'duration', value: '<seconds>', description: 'Wall-clock time the proof attempt took, for cost reporting.' },
       { name: 'regression-test', value: '<path>', description: 'Regression test written for a counterexample.' },
       CODE_PROOF_FLAG,
+      {
+        name: 'any-code-proof',
+        description: 'Record even when the code-proof copy is not at the pinned commit; the entry names the commit it was at, or "unknown".',
+      },
       JSON_FLAG,
       CONFIG_FLAG,
     ],

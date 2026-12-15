@@ -34,6 +34,7 @@ Validate one Breeze run and copy its evidence, with hashes, into the manifest.
 | `--duration <seconds>` | Wall-clock time the proof attempt took, for cost reporting. |
 | `--regression-test <path>` | Regression test written for a counterexample. |
 | `--code-proof <dir>` | code-proof checkout or installed skill at the pinned commit (default: $LEADLINE_CODE_PROOF, .leadline/code-proof, ~/.claude/skills/code-proof or ~/.agents/skills/code-proof). |
+| `--any-code-proof` | Record even when the code-proof copy is not at the pinned commit; the entry names the commit it was at, or "unknown". |
 | `--json` | Print machine-readable JSON instead of text. |
 | `--config <file>` | Config file to use (default: leadline.json). |
 

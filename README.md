@@ -89,8 +89,8 @@ Leadline reports a proved rule as "rule proved on model (Breeze)", never as "ver
 ```
 
 On a pull request the action compares hashes for every rule and re-checks with Lean only the evidence
-the pull request changed; it installs Lean only then. Set `recheck: all` on a schedule to re-check
-everything. What fails depends on `policy.mode` in `leadline.json`:
+the pull request changed, or all of it when the pull request moves the pinned code-proof commit; it
+installs Lean only then. Set `recheck: all` on a schedule to re-check everything. What fails depends on `policy.mode` in `leadline.json`:
 
 | State | Advisory | Enforced |
 | --- | --- | --- |

@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { CODE_PROOF_COMMIT } from '../src/commands.ts';
 
 const LAUNCHER = fileURLToPath(new URL('../../../plugin/bin/leadline', import.meta.url));
 
@@ -65,6 +66,8 @@ interface Project {
   /** Runs `leadline <args>` in the project. */
   leadline(...args: string[]): { code: number | null; out: string; err: string };
   git(...args: string[]): string;
+  /** The commit the stand-in code-proof checkout is at. */
+  readonly codeProofCommit: string;
 }
 
 function project(): Project {
@@ -97,23 +100,30 @@ function project(): Project {
     GIT_COMMITTER_NAME: 'Test',
     GIT_COMMITTER_EMAIL: 'test@example.com',
   };
-  const run = (command: string, args: readonly string[]): { code: number | null; out: string; err: string } => {
-    const r = spawnSync(command, args, { cwd: root, env, encoding: 'utf8', timeout: 60_000 });
+  const run = (command: string, args: readonly string[], cwd = root): { code: number | null; out: string; err: string } => {
+    const r = spawnSync(command, args, { cwd, env, encoding: 'utf8', timeout: 60_000 });
     return { code: r.status, out: r.stdout.trim(), err: r.stderr.trim() };
   };
+  const git = (cwd: string, args: readonly string[]): string => {
+    const r = run('git', args, cwd);
+    if (r.code !== 0) {
+      throw new Error(`git ${args.join(' ')}: ${r.err}`);
+    }
+    return r.out;
+  };
+  // The stand-in is a git checkout, as fetch-code-proof.sh leaves one, so Leadline can read its commit.
+  const codeProof = join(base, 'code-proof');
+  git(codeProof, ['init', '-q']);
+  git(codeProof, ['add', '-A']);
+  git(codeProof, ['commit', '-q', '-m', 'Stand-in code-proof']);
   return {
     base,
     root,
     write,
     read: (path) => readFileSync(join(root, path), 'utf8'),
     leadline: (...args) => run('sh', [LAUNCHER, ...args]),
-    git(...args) {
-      const r = run('git', args);
-      if (r.code !== 0) {
-        throw new Error(`git ${args.join(' ')}: ${r.err}`);
-      }
-      return r.out;
-    },
+    git: (...args) => git(root, args),
+    codeProofCommit: git(codeProof, ['rev-parse', 'HEAD']),
   };
 }
 
@@ -151,17 +161,27 @@ describe('leadline end to end', () => {
       ]);
       const run = `.code-proof/breeze/${pending[0]?.runName ?? ''}`;
 
-      // record copies the run into the manifest with the current hashes.
+      // record refuses a code-proof checkout at another commit than the pin, then copies the run into
+      // the manifest with the current hashes once the pin names the checkout's commit.
       writeRun(p, run);
+      const refused = p.leadline('record', run);
+      expect(refused.code).toBe(2);
+      expect(refused.err).toContain(`is at commit ${p.codeProofCommit.slice(0, 12)}, but leadline.json pins ${CODE_PROOF_COMMIT.slice(0, 12)}.`);
+      p.write('leadline.json', p.read('leadline.json').replace(CODE_PROOF_COMMIT, p.codeProofCommit));
       const recorded = p.leadline('record', run);
       expect(recorded.code).toBe(0);
       expect(recorded.out).toContain('Recorded calculateFee#fee-never-negative-never-exceeds-cap: rule proved on model (Breeze)');
       const evidence = '.leadline/evidence/calculateFee/fee-never-negative-never-exceeds-cap';
-      expect(JSON.parse(p.read(`${evidence}/entry.json`))).toMatchObject({ result: 'proved', theorem: 'calculateFee_ok', leanToolchain: 'leanprover/lean4:v4.35.0' });
+      expect(JSON.parse(p.read(`${evidence}/entry.json`))).toMatchObject({
+        result: 'proved',
+        theorem: 'calculateFee_ok',
+        codeProofCommit: p.codeProofCommit,
+        leanToolchain: 'leanprover/lean4:v4.35.0',
+      });
 
       // verify re-checks the proof through the checker; advisory mode only warns about the missing rule.
       let verify = p.leadline('verify');
-      expect(verify.code).toBe(0);
+      expect(verify).toMatchObject({ code: 0, err: '' });
       expect(verify.out).toContain('2 rules: 1 proved, 1 missing. Verdict: warn.');
       expect(verify.out).toContain('Re-checked 1 of 1 fresh entries.');
 

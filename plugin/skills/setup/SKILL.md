@@ -48,7 +48,9 @@ ports-and-adapters layout: rules are proved about the domain core, never about a
    adjusting the tag or the domain globs, never by widening the globs to include adapters.
 5. **Fetch code-proof and Lean.** Run `<this skill's folder>/../../bin/fetch-code-proof.sh` to put the
    pinned code-proof in `.leadline/code-proof`, and add `.leadline/code-proof/` and `.code-proof/` to
-   `.gitignore` (or vendor the code-proof copy, unmodified, if the organization reviews it). Then
+   `.gitignore` (or, if the organization reviews third-party code, add code-proof as a git submodule
+   at `.leadline/code-proof`, at the pinned commit: Leadline checks the commit of the copy it uses, so
+   a plain copy without git is refused). Then
    `<this skill's folder>/../../bin/install-lean.sh .leadline/code-proof/skills/code-proof/breeze`.
    In a Claude Code cloud environment, put both commands in the environment's setup script so every
    session starts with Lean ready.

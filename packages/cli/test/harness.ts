@@ -7,6 +7,7 @@ import { onTestFinished } from 'vitest';
 import type { Result } from '@leadline/core';
 import { ok } from '@leadline/core';
 import type { CheckOutcome, ReplayOutcome } from '@leadline/ports';
+import { CODE_PROOF_COMMIT } from '../src/commands.ts';
 import type { Deps } from '../src/deps.ts';
 import { main } from '../src/main.ts';
 import { systemDeps } from '../src/wiring.ts';
@@ -19,6 +20,8 @@ export interface Fakes {
   check?: (file: string) => CheckOutcome;
   replay?: ReplayOutcome;
   changed?: Result<readonly string[], string>;
+  /** The commit each code-proof copy is at; by default the pinned one. */
+  head?: (dir: string) => string | undefined;
   checked: string[];
   replayed: string[];
 }
@@ -54,7 +57,10 @@ export function harness(env: Readonly<Record<string, string | undefined>> = {}):
   const deps: Deps = {
     ...real,
     clock: { now: () => NOW },
-    git: () => ({ changedFiles: () => Promise.resolve(fakes.changed ?? ok([])) }),
+    git: (dir) => ({
+      changedFiles: () => Promise.resolve(fakes.changed ?? ok([])),
+      head: () => Promise.resolve(fakes.head === undefined ? CODE_PROOF_COMMIT : fakes.head(dir)),
+    }),
     checker: () => ({
       check(file) {
         fakes.checked.push(file.slice(root.length + 1));
@@ -142,5 +148,6 @@ export async function pythonProject(env: Readonly<Record<string, string | undefi
   h.write('src/app/domain/max3.py', MAX3);
   h.write('src/app/domain/slot.py', SLOT);
   h.write('features/helpers.feature', FEATURE);
+  h.codeProof('.leadline/code-proof');
   return h;
 }

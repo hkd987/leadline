@@ -6,7 +6,7 @@ set -euo pipefail
 config="${1:-leadline.json}"
 target="${2:-$(dirname "$config")/.leadline/code-proof}"
 commit=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['codeProof']['commit'])" "$config")
-if [[ -d "$target/.git" ]] && [[ "$(git -C "$target" rev-parse HEAD)" == "$commit" ]]; then
+if [[ -e "$target/.git" ]] && [[ "$(git -C "$target" rev-parse HEAD)" == "$commit" ]]; then
   echo "fetch-code-proof: $target is already at $commit"
   exit 0
 fi

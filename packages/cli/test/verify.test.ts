@@ -2,6 +2,8 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { err, ok } from '@leadline/core';
+import { CODE_PROOF_COMMIT } from '../src/commands.ts';
+import { PIN_FIX } from '../src/project.ts';
 import type { Harness } from './harness.ts';
 import { MAX3, pythonProject } from './harness.ts';
 
@@ -13,7 +15,6 @@ const SLOT_EVIDENCE = '.leadline/evidence/slot/slot-defined-for-every-name';
 /** A project with max3 proved and, unless `proveOnly`, slot refuted. */
 async function recorded(proveOnly = false): Promise<Harness> {
   const h = await pythonProject();
-  h.codeProof('.leadline/code-proof');
   if (proveOnly) {
     h.write('features/helpers.feature', h.read('features/helpers.feature').split('  @proves:slot')[0] ?? '');
   }
@@ -98,6 +99,19 @@ describe('leadline verify', () => {
     expect(h.fakes.checked).toEqual([`${SLOT_EVIDENCE}/Verify.lean`, `${SLOT_EVIDENCE}/Verify.lean`]);
     h.fakes.changed = err('bad ref');
     expect(await h.run('verify', '--changed-since', 'x')).toMatchObject({ code: 2, err: 'bad ref' });
+  });
+
+  it('warns when the code-proof copy it re-checks with is not at the pinned commit', async () => {
+    const h = await recorded(true);
+    expect((await h.run('verify')).err).toBe('');
+    h.fakes.head = () => undefined;
+    const r = await h.run('verify', '--json');
+    expect(r.code).toBe(0);
+    expect(r.err).toBe(
+      `Warning: the code-proof copy in ${h.root}/.leadline/code-proof is not a git checkout, so its commit is unknown, but leadline.json pins ${CODE_PROOF_COMMIT.slice(0, 12)}. The re-check may not match CI, which uses the pinned commit. ${PIN_FIX}`,
+    );
+    expect(JSON.parse(r.out)).toMatchObject({ verdict: 'pass' });
+    expect((await h.run('verify', '--no-recheck')).err).toBe('');
   });
 
   it('exits 2 when it cannot re-check', async () => {

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -31,6 +31,15 @@ describe('nodeGit', () => {
     const result = await nodeGit(repo()).changedFiles('no-such-ref');
     expect(!result.ok && result.error).toMatch(/^git diff --name-only --relative no-such-ref --: fatal:/u);
     expect(await nodeGit(repo()).changedFiles('--output=x')).toEqual({ ok: false, error: '"--output=x" is not a git ref' });
+  });
+
+  it('reads the commit checked out at the top of a checkout, and nothing elsewhere', async () => {
+    const root = repo();
+    const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+    expect(await nodeGit(root).head()).toBe(head);
+    mkdirSync(join(root, 'vendored'));
+    expect(await nodeGit(join(root, 'vendored')).head()).toBeUndefined();
+    expect(await nodeGit(mkdtempSync(join(tmpdir(), 'leadline-nogit-'))).head()).toBeUndefined();
   });
 
   it('reports git failing to start, at either step', async () => {

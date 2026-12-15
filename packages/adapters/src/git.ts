@@ -31,5 +31,11 @@ export function nodeGit(root: string, run: Runner = runProcess): Git {
       }
       return ok([...new Set([...changed.value, ...untracked.value])].sort());
     },
+    async head() {
+      // `--show-prefix` prints the root's path inside its checkout, an empty line (dropped) at the top.
+      // A folder inside another checkout, such as a copy vendored into the project, is not its own.
+      const lines = await git(['rev-parse', '--show-prefix', 'HEAD']);
+      return lines.ok && lines.value.length === 1 ? lines.value[0] : undefined;
+    },
   };
 }

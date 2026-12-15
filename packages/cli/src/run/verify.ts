@@ -6,7 +6,7 @@ import type { ExitCode } from '../commands.ts';
 import { EXIT } from '../commands.ts';
 import type { Deps } from '../deps.ts';
 import type { Project } from '../project.ts';
-import { currentHashes, locateBreeze, open } from '../project.ts';
+import { PIN_FIX, currentHashes, locateCodeProof, open, pinMismatch } from '../project.ts';
 import { SCOPE_NOTE, assessmentJson, columns, countText, detail, formatProblem, isError, json, plural } from '../report.ts';
 
 interface Checked {
@@ -76,16 +76,20 @@ export async function verify(inv: Invocation, deps: Deps): Promise<ExitCode> {
   const rechecks = new Map<string, Recheck>();
   const notes = new Map<string, readonly string[]>();
   if (!skip && targets.length > 0) {
-    const breezeDir = locateBreeze(deps, project, inv.flags.get('code-proof'));
-    const dir = breezeDir.ok ? breezeDir.value : undefined;
-    if (dir === undefined) {
+    const copy = await locateCodeProof(deps, project, inv.flags.get('code-proof'));
+    const found = copy.ok ? copy.value : undefined;
+    if (found === undefined) {
       deps.output.err(
-        `${breezeDir.ok ? 'No code-proof checkout found to re-check the evidence with.' : breezeDir.error} Pass --code-proof <dir>, set LEADLINE_CODE_PROOF, or run with --no-recheck to compare hashes only.`,
+        `${copy.ok ? 'No code-proof checkout found to re-check the evidence with.' : copy.error} Pass --code-proof <dir>, set LEADLINE_CODE_PROOF, or run with --no-recheck to compare hashes only.`,
       );
       return EXIT.usage;
     }
-    const checker = deps.checker(dir);
-    const replayer = deps.replayer(dir);
+    const mismatch = pinMismatch(project, found);
+    if (mismatch !== undefined) {
+      deps.output.err(`Warning: ${mismatch} The re-check may not match CI, which uses the pinned commit. ${PIN_FIX}`);
+    }
+    const checker = deps.checker(found.breeze);
+    const replayer = deps.replayer(found.breeze);
     for (const entry of targets) {
       const checked = await recheckEntry(entry, project, checker, replayer);
       if (typeof checked === 'string') {

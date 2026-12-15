@@ -63,6 +63,8 @@ export interface Hasher {
 export interface Git {
   /** Files changed between `ref` and the working tree, including untracked files. */
   changedFiles(ref: string): Promise<Result<readonly string[], string>>;
+  /** The commit checked out, when the root is the top of a git checkout; undefined when it is not one, or git fails. */
+  head(): Promise<string | undefined>;
 }
 
 export interface Clock {

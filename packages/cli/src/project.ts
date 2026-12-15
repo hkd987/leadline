@@ -232,19 +232,49 @@ export async function open(deps: Deps, configFlag: string | undefined): Promise<
   return { project: project.value, analysis: analysis.value };
 }
 
+/** A copy of code-proof found on disk. */
+export interface CodeProof {
+  /** The checkout or installed skill folder. */
+  readonly dir: string;
+  /** Its Breeze folder, holding `bin/` and `lean/`. */
+  readonly breeze: string;
+  /** The commit checked out, when `dir` is the top of its own git checkout. */
+  readonly commit: string | undefined;
+}
+
 /**
- * The Breeze folder of the code-proof checkout to use: `--code-proof`, else `$LEADLINE_CODE_PROOF`,
- * else `.leadline/code-proof` in the project, else the skill installed for Claude Code or other agents.
- * An explicit flag or variable that holds no Breeze checker is an error; undefined means none found.
+ * The code-proof copy to use: `--code-proof`, else `$LEADLINE_CODE_PROOF`, else `.leadline/code-proof`
+ * in the project, else the skill installed for Claude Code or other agents. An explicit flag or
+ * variable that holds no Breeze checker is an error; undefined means none found.
  */
-export function locateBreeze(deps: Deps, project: Project, flag: string | undefined): Result<string | undefined, string> {
+export async function locateCodeProof(deps: Deps, project: Project, flag: string | undefined): Promise<Result<CodeProof | undefined, string>> {
   const explicit = flag ?? deps.env['LEADLINE_CODE_PROOF'];
-  if (explicit !== undefined) {
-    const dir = deps.fileSystem(deps.cwd).absolute(explicit);
-    const found = deps.findBreeze(dir);
-    return found === undefined ? err(`${explicit} holds no Breeze checker (skills/code-proof/breeze/bin/breeze_check.py); point it at a code-proof checkout.`) : ok(found);
-  }
   const home = deps.env['HOME'];
-  const candidates = [project.fs.absolute('.leadline/code-proof'), ...(home === undefined ? [] : [`${home}/.claude/skills/code-proof`, `${home}/.agents/skills/code-proof`])];
-  return ok(candidates.map((d) => deps.findBreeze(d)).find((d) => d !== undefined));
+  const candidates =
+    explicit !== undefined
+      ? [deps.fileSystem(deps.cwd).absolute(explicit)]
+      : [project.fs.absolute('.leadline/code-proof'), ...(home === undefined ? [] : [`${home}/.claude/skills/code-proof`, `${home}/.agents/skills/code-proof`])];
+  for (const dir of candidates) {
+    const breeze = deps.findBreeze(dir);
+    if (breeze !== undefined) {
+      return ok({ dir, breeze, commit: await deps.git(dir).head() });
+    }
+  }
+  return explicit === undefined
+    ? ok(undefined)
+    : err(`${explicit} holds no Breeze checker (skills/code-proof/breeze/bin/breeze_check.py); point it at a code-proof checkout.`);
+}
+
+/** How to get a code-proof copy at the pinned commit. */
+export const PIN_FIX =
+  "Fetch the pinned commit into .leadline/code-proof with the Leadline plugin's bin/fetch-code-proof.sh, or pass --code-proof <dir> with a checkout of it.";
+
+/** Why `copy` may not be the code-proof commit leadline.json pins; undefined when it is. */
+export function pinMismatch(project: Project, copy: CodeProof): string | undefined {
+  const pin = project.config.codeProof.commit;
+  if (copy.commit === pin) {
+    return undefined;
+  }
+  const at = copy.commit === undefined ? 'is not a git checkout, so its commit is unknown' : `is at commit ${copy.commit.slice(0, 12)}`;
+  return `the code-proof copy in ${copy.dir} ${at}, but leadline.json pins ${pin.slice(0, 12)}.`;
 }

@@ -1,6 +1,8 @@
+import { rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { err } from '@leadline/core';
-import { analyze, loadProject, locateBreeze } from '../src/project.ts';
+import { analyze, loadProject, locateCodeProof } from '../src/project.ts';
 import { harness, pythonProject } from './harness.ts';
 
 describe('loadProject and analyze', () => {
@@ -98,16 +100,21 @@ describe('loadProject and analyze', () => {
   });
 });
 
-describe('locateBreeze', () => {
+describe('locateCodeProof', () => {
   it('looks in the project, then the installed skills, and needs HOME for those', async () => {
     const h = await pythonProject();
+    rmSync(join(h.root, '.leadline/code-proof'), { recursive: true });
     const project = await loadProject(h.deps, undefined);
     if (!project.ok) {
       throw new Error(project.error);
     }
-    expect(locateBreeze(h.deps, project.value, undefined)).toEqual({ ok: true, value: undefined });
-    h.codeProof('home/.agents/skills/code-proof');
-    expect(locateBreeze(h.deps, project.value, undefined)).toEqual({ ok: true, value: `${h.root}/home/.agents/skills/code-proof/skills/code-proof/breeze` });
-    expect(locateBreeze({ ...h.deps, env: {} }, project.value, undefined)).toEqual({ ok: true, value: undefined });
+    expect(await locateCodeProof(h.deps, project.value, undefined)).toEqual({ ok: true, value: undefined });
+    const dir = h.codeProof('home/.agents/skills/code-proof');
+    h.fakes.head = (d) => (d === dir ? 'abc' : undefined);
+    expect(await locateCodeProof(h.deps, project.value, undefined)).toEqual({
+      ok: true,
+      value: { dir, breeze: `${dir}/skills/code-proof/breeze`, commit: 'abc' },
+    });
+    expect(await locateCodeProof({ ...h.deps, env: {} }, project.value, undefined)).toEqual({ ok: true, value: undefined });
   });
 });

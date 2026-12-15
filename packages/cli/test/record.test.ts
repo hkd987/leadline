@@ -1,6 +1,8 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { CODE_PROOF_COMMIT } from '../src/commands.ts';
+import { PIN_FIX } from '../src/project.ts';
 import { pythonProject } from './harness.ts';
 
 const MAX3_RUN = 'max3--max3-returns-largest-input';
@@ -10,6 +12,7 @@ const MAX3_EVIDENCE = '.leadline/evidence/max3/max3-returns-largest-input';
 interface EntryJson {
   result: string;
   theorem?: string;
+  codeProofCommit: string;
   leanToolchain: string;
   durationSeconds?: number;
   counterexample?: { inputs: string; regressionTest?: string };
@@ -20,14 +23,19 @@ const entryAt = (h: { read: (p: string) => string }, dir: string): EntryJson => 
 describe('leadline record', () => {
   it('records a proof with hashes, the pinned commit and the Lean toolchain', async () => {
     const h = await pythonProject();
-    h.codeProof('.leadline/code-proof');
     const r = await h.run('record', h.copyRun('max3-python', MAX3_RUN), '--duration', '93.5');
     expect(r).toMatchObject({ code: 0, err: '' });
     expect(r.out.split('\n')).toEqual([
       'Recorded max3#max3-returns-largest-input: rule proved on model (Breeze) (no bug found in the encoding).',
       `Evidence: ${MAX3_EVIDENCE}/ (9 files). Commit it with the change.`,
     ]);
-    expect(entryAt(h, MAX3_EVIDENCE)).toMatchObject({ result: 'proved', theorem: 'max3_ok', leanToolchain: 'leanprover/lean4:v4.35.0', durationSeconds: 93.5 });
+    expect(entryAt(h, MAX3_EVIDENCE)).toMatchObject({
+      result: 'proved',
+      theorem: 'max3_ok',
+      codeProofCommit: CODE_PROOF_COMMIT,
+      leanToolchain: 'leanprover/lean4:v4.35.0',
+      durationSeconds: 93.5,
+    });
     expect(h.read(`${MAX3_EVIDENCE}/Verify.lean`)).toContain('theorem max3_ok');
   });
 
@@ -40,7 +48,7 @@ describe('leadline record', () => {
     h.write('tests/test_slot.py', 'def test_slot(): pass\n');
     r = await h.run('record', run, '--regression-test', 'tests/test_slot.py', '--json');
     expect(r.code).toBe(0);
-    expect(JSON.parse(r.out)).toMatchObject({ result: 'refuted', leanToolchain: 'unknown', counterexample: { regressionTest: 'tests/test_slot.py' } });
+    expect(JSON.parse(r.out)).toMatchObject({ result: 'refuted', counterexample: { regressionTest: 'tests/test_slot.py' } });
   });
 
   it('points at the report when the run names no witness', async () => {
@@ -114,12 +122,34 @@ describe('leadline record', () => {
     await h.run('record', max3);
     expect(entryAt(h, MAX3_EVIDENCE).leanToolchain).toBe('leanprover/lean4:v4.35.0');
     const none = await pythonProject();
+    rmSync(join(none.root, '.leadline/code-proof'), { recursive: true });
     none.codeProof('home/.claude/skills/code-proof');
     await none.run('record', none.copyRun('max3-python', MAX3_RUN));
     expect(entryAt(none, MAX3_EVIDENCE).leanToolchain).toBe('leanprover/lean4:v4.35.0');
     none.deps = { ...none.deps, toolchain: () => undefined };
     await none.run('record', none.copyRun('max3-python', MAX3_RUN));
     expect(entryAt(none, MAX3_EVIDENCE).leanToolchain).toBe('unknown');
+  });
+
+  it('refuses a code-proof copy it cannot confirm is at the pinned commit, unless told to', async () => {
+    const h = await pythonProject();
+    const run = h.copyRun('max3-python', MAX3_RUN);
+    const fix = `${PIN_FIX} To record with this copy anyway, pass --any-code-proof.`;
+    h.fakes.head = () => '0123456789abcdef0123';
+    expect(await h.run('record', run)).toMatchObject({
+      code: 2,
+      err: `Not recorded: the code-proof copy in ${h.root}/.leadline/code-proof is at commit 0123456789ab, but leadline.json pins ${CODE_PROOF_COMMIT.slice(0, 12)}. ${fix}`,
+    });
+    expect(await h.run('record', run, '--any-code-proof')).toMatchObject({ code: 0 });
+    expect(entryAt(h, MAX3_EVIDENCE).codeProofCommit).toBe('0123456789abcdef0123');
+    h.fakes.head = () => undefined;
+    expect((await h.run('record', run)).err).toBe(
+      `Not recorded: the code-proof copy in ${h.root}/.leadline/code-proof is not a git checkout, so its commit is unknown, but leadline.json pins ${CODE_PROOF_COMMIT.slice(0, 12)}. ${fix}`,
+    );
+    rmSync(join(h.root, '.leadline/code-proof'), { recursive: true });
+    expect(await h.run('record', run)).toMatchObject({ code: 2, err: `Not recorded: no code-proof copy found to confirm the pinned commit with. ${fix}` });
+    expect(await h.run('record', run, '--any-code-proof')).toMatchObject({ code: 0 });
+    expect(entryAt(h, MAX3_EVIDENCE)).toMatchObject({ codeProofCommit: 'unknown', leanToolchain: 'unknown' });
   });
 
   it('exits 2 when it cannot write the evidence', async () => {

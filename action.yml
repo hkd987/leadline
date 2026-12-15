@@ -52,10 +52,13 @@ runs:
       env:
         RECHECK: ${{ inputs.recheck }}
         BASE: ${{ inputs.base }}
+        CONFIG: ${{ inputs.config }}
         EVENT: ${{ github.event_name }}
         PR_BASE: ${{ github.event.pull_request.base.sha }}
         PUSH_BEFORE: ${{ github.event.before }}
       run: |
+        # The code-proof commit the config pins at a revision; empty if it cannot be read.
+        pin() { git show "$1:./$CONFIG" 2>/dev/null | python3 -c "import json,sys; print(json.load(sys.stdin)['codeProof']['commit'])" 2>/dev/null || true; }
         mode=none base=''
         if ! compgen -G '.leadline/evidence/*/*/entry.json' >/dev/null; then
           echo "No evidence recorded yet: nothing for Lean to re-check."
@@ -68,6 +71,9 @@ runs:
             *) base=$BASE ;;
           esac
           if [[ -z "$base" || "$base" =~ ^0+$ ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            mode=all base=''
+          elif [[ "$(pin "$base")" != "$(pin HEAD)" ]]; then
+            echo "The pinned code-proof commit changed since $base: re-checking all evidence."
             mode=all base=''
           elif git diff --quiet "$base" HEAD -- .leadline/evidence; then
             echo "No evidence changed since $base: hashes only."
@@ -92,7 +98,7 @@ runs:
         PLUGIN_BIN: ${{ github.action_path }}/plugin/bin
       run: |
         dir=$CODE_PROOF
-        if [[ -z "$dir" && -d .leadline/code-proof ]]; then dir=.leadline/code-proof; fi
+        if [[ -z "$dir" && -f .leadline/code-proof/skills/code-proof/breeze/bin/breeze_check.py ]]; then dir=.leadline/code-proof; fi
         if [[ -z "$dir" ]]; then
           dir="$RUNNER_TEMP/code-proof"
           bash "$PLUGIN_BIN/fetch-code-proof.sh" "$CONFIG" "$dir"

@@ -17,7 +17,7 @@ CI minutes are limited, so every workflow change is weighed against its minutes.
   --no-recheck`, about a second) runs in `ci.yml` on every change. The Lean re-check lives in a
   separate workflow, `.github/workflows/leadline.yml`, whose `paths` filter means it does not even
   start unless `.leadline/evidence/**` or `leadline.json` changed; it then re-checks only the evidence
-  that changed.
+  that changed, or all of it when the pinned code-proof commit changed.
 - A full re-check of all evidence runs once a month, not on every push. With pinned code-proof and
   Lean, a re-check of unchanged evidence can only differ through the runner image, so monthly is
   enough.
