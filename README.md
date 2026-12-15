@@ -105,7 +105,8 @@ Exit codes: `0` pass, `1` failed check, `2` usage or config error.
 
 ```sh
 pnpm install
-pnpm check        # lint, typecheck, test (100% coverage), build, architecture, cucumber, dogfood
+pnpm check        # lint, typecheck, test (100% coverage, plus an end-to-end run of the CLI), build,
+                  # architecture, cucumber, dogfood
 pnpm affected     # the same, only for projects changed since main
 pnpm leadline -- status   # run the CLI from source on this repository
 ```

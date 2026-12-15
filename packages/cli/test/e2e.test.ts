@@ -1,0 +1,195 @@
+// End to end: the CLI as users run it (the plugin's launcher, which runs src/bin.ts in a separate
+// Node process), on a throwaway git project, through init, lint, plan, record and verify. Real
+// file system, git, tree-sitter and child processes; Lean and code-proof's checker are stand-ins
+// on disk, so the test needs Node, git, sh and python3 but no Lean.
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const LAUNCHER = fileURLToPath(new URL('../../../plugin/bin/leadline', import.meta.url));
+
+const FEES = `/** Monthly advisory fee in cents: 0.25% of the balance, rounded down, capped. */
+export function calculateFee(balanceCents: number, capCents: number): number {
+  if (balanceCents <= 0) {
+    return 0;
+  }
+  const fee = Math.floor(balanceCents / 400);
+  return fee > capCents ? capCents : fee;
+}
+
+/** Splits an amount into \`parts\` shares that differ by at most one cent and sum to the amount. */
+export function splitEvenly(amountCents: number, parts: number): number[] {
+  const share = Math.floor(amountCents / parts);
+  return Array.from({ length: parts }, (_, i) => (i < amountCents - share * parts ? share + 1 : share));
+}
+`;
+
+const FEATURE = `Feature: Advisory fees
+
+  @proves:calculateFee @pattern:bounds
+  Rule: The fee is never negative and never exceeds the cap
+    Assumes: capCents is zero or greater
+
+    Scenario: a large balance hits the cap
+      Given a balance of 10000000 cents and a cap of 1000 cents
+      Then the fee is 1000 cents
+
+  @proves:splitEvenly @pattern:conservation
+  Rule: The shares sum to the amount
+    Assumes: parts is a positive safe integer
+
+    Scenario: three ways
+      Given 100 cents split 3 ways
+      Then the shares are 34, 33 and 33
+`;
+
+/** code-proof's checker as it reports: PASS with the file's theorem, FAIL on a `sorry`. */
+const CHECKER = `import re, sys
+text = open(sys.argv[1]).read()
+theorem = re.search(r"^theorem\\s+(\\w+_ok)\\b", text, re.M)
+if theorem is None or "sorry" in text:
+    print("breeze-check: FAIL audit: sorry")
+    sys.exit(1)
+print(f"breeze-check: PASS {theorem.group(1)} (wp proof)")
+`;
+
+interface Project {
+  /** The temp folder holding the project, the stand-ins and HOME; removed when the test ends. */
+  readonly base: string;
+  readonly root: string;
+  write(path: string, text: string): void;
+  read(path: string): string;
+  /** Runs `leadline <args>` in the project. */
+  leadline(...args: string[]): { code: number | null; out: string; err: string };
+  git(...args: string[]): string;
+}
+
+function project(): Project {
+  const base = mkdtempSync(join(tmpdir(), 'leadline-e2e-'));
+  const root = join(base, 'app');
+  mkdirSync(root);
+  const write = (path: string, text: string): void => {
+    const file = join(root, path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, text);
+  };
+  // `lake` and the checker stand in for Lean and code-proof; HOME keeps the user's own config out.
+  const bin = join(base, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'lake'), '#!/bin/sh\necho "Lake version 5.0.0 (Lean version 4.35.0)"\n');
+  chmodSync(join(bin, 'lake'), 0o755);
+  const breeze = join(base, 'code-proof', 'skills', 'code-proof', 'breeze');
+  mkdirSync(join(breeze, 'bin'), { recursive: true });
+  mkdirSync(join(breeze, 'lean'));
+  writeFileSync(join(breeze, 'bin', 'breeze_check.py'), CHECKER);
+  writeFileSync(join(breeze, 'lean', 'lean-toolchain'), 'leanprover/lean4:v4.35.0\n');
+  mkdirSync(join(base, 'home'));
+  const env: NodeJS.ProcessEnv = {
+    PATH: `${bin}:${process.env['PATH'] ?? ''}`,
+    HOME: join(base, 'home'),
+    LEADLINE_CODE_PROOF: join(base, 'code-proof'),
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_AUTHOR_NAME: 'Test',
+    GIT_AUTHOR_EMAIL: 'test@example.com',
+    GIT_COMMITTER_NAME: 'Test',
+    GIT_COMMITTER_EMAIL: 'test@example.com',
+  };
+  const run = (command: string, args: readonly string[]): { code: number | null; out: string; err: string } => {
+    const r = spawnSync(command, args, { cwd: root, env, encoding: 'utf8', timeout: 60_000 });
+    return { code: r.status, out: r.stdout.trim(), err: r.stderr.trim() };
+  };
+  return {
+    base,
+    root,
+    write,
+    read: (path) => readFileSync(join(root, path), 'utf8'),
+    leadline: (...args) => run('sh', [LAUNCHER, ...args]),
+    git(...args) {
+      const r = run('git', args);
+      if (r.code !== 0) {
+        throw new Error(`git ${args.join(' ')}: ${r.err}`);
+      }
+      return r.out;
+    },
+  };
+}
+
+/** A finished Breeze run, as code-proof leaves it, for `calculateFee`. */
+function writeRun(p: Project, folder: string): void {
+  p.write(`${folder}/INPUT.md`, '# Input\n\n`calculateFee` in `src/domain/fees.ts`.\n');
+  p.write(`${folder}/LEDGER.md`, `# Ledger\n\nfrozen: ${'a'.repeat(64)}\n`);
+  p.write(`${folder}/Verify.lean`, 'theorem calculateFee_ok : True := trivial\n');
+  p.write(`${folder}/REPORT.md`, '# calculateFee — breeze lane: no bug found in the encoding\n\nThe fee stays within 0 and the cap.\n');
+}
+
+describe('leadline end to end', () => {
+  it('takes a project from init to a proved rule, then catches a change that makes the proof stale', { timeout: 120_000 }, () => {
+    const p = project();
+    try {
+      p.write('src/domain/fees.ts', FEES);
+      p.write('features/fees.feature', FEATURE);
+      p.git('init', '-q', '-b', 'main');
+
+      // init writes the config; lint resolves both rules to their functions.
+      const init = p.leadline('init');
+      expect(init.code).toBe(0);
+      expect(init.out).toContain('Wrote leadline.json for typescript and .leadline/README.md.');
+      expect(p.leadline('lint')).toMatchObject({ code: 0, out: '2 rules on 2 functions: 0 errors, 0 warnings.' });
+      p.git('add', '-A');
+      p.git('commit', '-q', '-m', 'Add fees');
+
+      // plan names the run folder for each rule without evidence.
+      const plan = p.leadline('plan', '--json');
+      expect(plan.code).toBe(0);
+      const pending = (JSON.parse(plan.out) as { pending: { key: string; runName: string }[] }).pending;
+      expect(pending.map((r) => r.key)).toEqual([
+        'calculateFee#fee-never-negative-never-exceeds-cap',
+        'splitEvenly#shares-sum-amount',
+      ]);
+      const run = `.code-proof/breeze/${pending[0]?.runName ?? ''}`;
+
+      // record copies the run into the manifest with the current hashes.
+      writeRun(p, run);
+      const recorded = p.leadline('record', run);
+      expect(recorded.code).toBe(0);
+      expect(recorded.out).toContain('Recorded calculateFee#fee-never-negative-never-exceeds-cap: rule proved on model (Breeze)');
+      const evidence = '.leadline/evidence/calculateFee/fee-never-negative-never-exceeds-cap';
+      expect(JSON.parse(p.read(`${evidence}/entry.json`))).toMatchObject({ result: 'proved', theorem: 'calculateFee_ok', leanToolchain: 'leanprover/lean4:v4.35.0' });
+
+      // verify re-checks the proof through the checker; advisory mode only warns about the missing rule.
+      let verify = p.leadline('verify');
+      expect(verify.code).toBe(0);
+      expect(verify.out).toContain('2 rules: 1 proved, 1 missing. Verdict: warn.');
+      expect(verify.out).toContain('Re-checked 1 of 1 fresh entries.');
+
+      // --changed-since asks git which evidence changed: none once the evidence is committed.
+      p.git('add', '-A');
+      p.git('commit', '-q', '-m', 'Prove calculateFee');
+      expect(p.leadline('verify', '--changed-since', 'HEAD~1').out).toContain('Re-checked 1 of 1 fresh entries; the rest are unchanged since HEAD~1.');
+      expect(p.leadline('verify', '--changed-since', 'HEAD').out).toContain('Re-checked 0 of 1 fresh entries');
+
+      // Evidence the checker rejects fails verify, whatever the mode.
+      p.write(`${evidence}/Verify.lean`, 'theorem calculateFee_ok : True := sorry\n');
+      verify = p.leadline('verify');
+      expect(verify.code).toBe(1);
+      expect(verify.out).toContain('audit: sorry');
+      p.git('checkout', '-q', '--', evidence);
+
+      // Changing the function makes its proof stale: a warning in advisory mode, a failure in enforced mode.
+      p.write('src/domain/fees.ts', FEES.replace('fee > capCents', 'fee >= capCents'));
+      verify = p.leadline('verify', '--no-recheck');
+      expect(verify.code).toBe(0);
+      expect(verify.out).toContain('2 rules: 1 stale, 1 missing. Verdict: warn.');
+      p.write('leadline.json', p.read('leadline.json').replace('"advisory"', '"enforced"'));
+      verify = p.leadline('verify', '--no-recheck');
+      expect(verify.code).toBe(1);
+      expect(verify.out).toContain('Verdict: fail.');
+      expect(p.leadline('status').code).toBe(0);
+    } finally {
+      rmSync(p.base, { recursive: true, force: true });
+    }
+  });
+});
