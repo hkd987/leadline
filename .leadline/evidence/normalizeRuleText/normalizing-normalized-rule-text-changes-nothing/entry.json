@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "symbol": "normalizeRuleText",
+  "language": "typescript",
+  "file": "packages/core/src/text.ts",
+  "ruleId": "normalizing-normalized-rule-text-changes-nothing",
+  "rule": "Normalizing normalized rule text changes nothing",
+  "pattern": "idempotent",
+  "sourceHash": "sha256:01c207fa0d4490b587db1f84c91b06a80445f9eb2b75c8f5272b2f967f41d34a",
+  "ruleHash": "sha256:e94d250be8194a87d6abfaf1f3d38c6060a2ac2a5e4f1230f6e07151876a89ce",
+  "result": "proved",
+  "outcome": "no bug found in the encoding, under assumptions",
+  "lane": "breeze",
+  "theorem": "normalizeRuleText_ok",
+  "codeProofCommit": "9cbd5975b9fc52908368241c27036e5a1c44b74c",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/normalizeRuleText/normalizing-normalized-rule-text-changes-nothing",
+  "recordedAt": "2026-12-15T02:03:26.948Z"
+}
