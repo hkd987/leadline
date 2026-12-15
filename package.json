@@ -9,7 +9,8 @@
   "scripts": {
     "check": "nx run-many -t lint typecheck test build && pnpm check:root",
     "check:root": "node tools/check-architecture.ts && tsc -p tsconfig.json && eslint tools features eslint.config.js && cucumber-js && pnpm dogfood",
-    "dogfood": "node packages/cli/src/bin.ts lint && node packages/cli/src/bin.ts verify --no-recheck",
+    "dogfood": "node packages/cli/src/bin.ts lint && node packages/cli/src/bin.ts verify --no-recheck && pnpm examples",
+    "examples": "for d in typescript java python; do node packages/cli/src/bin.ts lint --config examples/$d/leadline.json || exit 1; done",
     "affected": "nx affected -t lint typecheck test build",
     "arch": "node tools/check-architecture.ts",
     "gen:docs": "node tools/gen-docs.ts",

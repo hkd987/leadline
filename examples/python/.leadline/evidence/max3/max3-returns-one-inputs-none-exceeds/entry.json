@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "symbol": "max3",
+  "language": "python",
+  "file": "src/helpers/domain/max3.py",
+  "ruleId": "max3-returns-one-inputs-none-exceeds",
+  "rule": "max3 returns one of its inputs, and none exceeds it",
+  "pattern": "bounds",
+  "sourceHash": "sha256:cbfa564c089be9730a11676f7c9daa78ae3ea602d23f389c2766ed0af1dbe49a",
+  "ruleHash": "sha256:37d9252d51c19cff4e65d2472d07bed2108b36e30b3bc680b6421e5abd9236c7",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "max3_ok",
+  "codeProofCommit": "9cbd5975b9fc52908368241c27036e5a1c44b74c",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/max3/max3-returns-one-inputs-none-exceeds",
+  "recordedAt": "2026-12-15T01:10:47.492Z"
+}

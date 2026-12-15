@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "symbol": "slot",
+  "language": "python",
+  "file": "src/helpers/domain/slot.py",
+  "ruleId": "slot-returns-table-entry-for-every-name",
+  "rule": "slot returns a table entry for every name",
+  "pattern": "total",
+  "sourceHash": "sha256:f9d72095a63a496fba657b9c51abc76a60c60e13ef48ae56063bdcc2e090bdf1",
+  "ruleHash": "sha256:67898766b2163277f043aadcb5f03b37459433bdd750f2b66dc7b74d2c8907fc",
+  "result": "refuted",
+  "outcome": "bug confirmed",
+  "counterexample": {
+    "inputs": "The proof witnesses a hash with `abs(hash(name)) % 10 = 8`; the replay therefore hunts for a concrete name. Running `PYTHONHASHSEED=0 python3 replay.py` emits \"slot('n2') raises IndexError: list index out of range\". Roughly one name in five fails, independent of seed",
+    "regressionTest": "tests/test_slot.py"
+  },
+  "lane": "breeze",
+  "theorem": "slot_not_ok",
+  "codeProofCommit": "9cbd5975b9fc52908368241c27036e5a1c44b74c",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/slot/slot-returns-table-entry-for-every-name",
+  "recordedAt": "2026-12-15T01:10:47.793Z"
+}
