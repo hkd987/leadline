@@ -16,4 +16,6 @@ node ../../packages/cli/src/bin.ts plan     # or `leadline plan` with the plugin
 
 The Python sources and evidence come unmodified from
 [code-proof](https://github.com/facebookresearch/code-proof)'s Breeze examples at the commit
-`leadline.json` pins, under the Apache License 2.0.
+`leadline.json` pins, under the Apache License 2.0. `leadline lint` warns that `slot` reads
+`hash`: Python salts string hashes per process, so the function is not pure, and Breeze models
+`hash` as an arbitrary integer for that reason.

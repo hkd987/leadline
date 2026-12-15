@@ -111,7 +111,7 @@ export const SLOT = `TABLE = ["a", "b", "c", "d", "e", "f", "g", "h"]
 
 
 def slot(name):
-    return TABLE[abs(hash(name)) % 10]
+    return TABLE[ord(name[0]) % 10]
 `;
 
 export const FEATURE = `Feature: Helpers
