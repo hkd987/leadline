@@ -1,0 +1,28 @@
+{
+  "name": "@leadline/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint src",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --coverage",
+    "build": "node build.ts"
+  },
+  "dependencies": {
+    "@leadline/adapters": "workspace:*",
+    "@leadline/core": "workspace:*",
+    "@leadline/ports": "workspace:*"
+  },
+  "nx": {
+    "tags": [
+      "layer:cli"
+    ]
+  },
+  "bin": {
+    "leadline": "./dist/leadline.mjs"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "name": "leadline-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "check": "nx run-many -t lint typecheck test build && pnpm check:root",
+    "check:root": "node tools/check-architecture.ts && tsc -p tsconfig.json && eslint tools eslint.config.js",
+    "affected": "nx affected -t lint typecheck test build",
+    "arch": "node tools/check-architecture.ts",
+    "gen:docs": "node tools/gen-docs.ts",
+    "leadline": "node packages/cli/dist/leadline.mjs"
+  },
+  "devDependencies": {
+    "@cucumber/cucumber": "13.3.0",
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.8",
+    "@vitest/coverage-v8": "5.1.2",
+    "esbuild": "0.28.2",
+    "eslint": "10.17.0",
+    "fast-check": "4.11.0",
+    "nx": "24.1.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0",
+    "vitest": "5.1.2"
+  }
+}

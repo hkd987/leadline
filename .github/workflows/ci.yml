@@ -1,0 +1,56 @@
+# One job, one install, only the affected projects. See docs/adr/0004-ci-cost.md before adding jobs.
+name: ci
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**/*.md', 'docs/**', 'LICENSE', 'plugin/**/*.md']
+  pull_request:
+    paths-ignore: ['**/*.md', 'docs/**', 'LICENSE', 'plugin/**/*.md']
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NX_DAEMON: 'false'
+  NX_NO_CLOUD: 'true'
+  NX_TUI: 'false'
+  NX_SKIP_NX_CACHE: 'true'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # nx affected needs the base commit
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - name: Lint, typecheck, test and build the affected projects
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BASE: ${{ github.event.before }}
+        run: |
+          base="$PUSH_BASE"
+          if [ "$EVENT" = pull_request ]; then base="$PR_BASE"; fi
+          if [ "$EVENT" = workflow_dispatch ] || [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            pnpm nx run-many -t lint typecheck test build
+          else
+            pnpm nx affected -t lint typecheck test build --base="$base" --head=HEAD
+          fi
+      - name: Architecture, workspace typecheck and lint
+        run: pnpm check:root
+      - name: Audit runtime dependencies
+        run: pnpm audit --prod --audit-level=high

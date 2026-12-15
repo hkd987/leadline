@@ -1,0 +1,47 @@
+{
+  "$comment": "Single source of truth for package layering. ESLint import rules and the Nx project-graph check (tools/check-architecture.ts) are both generated from this file.",
+  "schemaVersion": 1,
+  "layers": {
+    "core": {
+      "packages": [
+        "@leadline/core"
+      ],
+      "mayImport": [],
+      "thirdParty": false,
+      "nodeBuiltins": false
+    },
+    "ports": {
+      "packages": [
+        "@leadline/ports"
+      ],
+      "mayImport": [
+        "core"
+      ],
+      "thirdParty": false,
+      "nodeBuiltins": false
+    },
+    "adapters": {
+      "packages": [
+        "@leadline/adapters"
+      ],
+      "mayImport": [
+        "ports",
+        "core"
+      ],
+      "thirdParty": true,
+      "nodeBuiltins": true
+    },
+    "cli": {
+      "packages": [
+        "@leadline/cli"
+      ],
+      "mayImport": [
+        "adapters",
+        "ports",
+        "core"
+      ],
+      "thirdParty": false,
+      "nodeBuiltins": false
+    }
+  }
+}

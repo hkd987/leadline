@@ -1,0 +1,13 @@
+{
+  "name": "@leadline/ports",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "lint": "eslint src",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": { "@leadline/core": "workspace:*" },
+  "nx": { "tags": ["layer:ports"] }
+}

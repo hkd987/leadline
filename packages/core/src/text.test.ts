@@ -1,0 +1,67 @@
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { isRuleId, normalizeRuleText, parseAssumes, slugify } from './text.ts';
+
+describe('normalizeRuleText', () => {
+  it('collapses whitespace and trims', () => {
+    expect(normalizeRuleText('  Fee   is\tnever\nnegative ')).toBe('Fee is never negative');
+  });
+
+  it('composes Unicode to NFC', () => {
+    expect(normalizeRuleText('Café')).toBe('Café');
+  });
+
+  it('is idempotent', () => {
+    fc.assert(fc.property(fc.string({ unit: 'binary' }), (s) => normalizeRuleText(normalizeRuleText(s)) === normalizeRuleText(s)));
+  });
+});
+
+describe('slugify', () => {
+  it('matches the spec example', () => {
+    expect(slugify('Fee is never negative and never exceeds the cap')).toBe('fee-never-negative-never-exceeds-cap');
+    expect(slugify('A higher balance never produces a lower fee')).toBe('higher-balance-never-produces-lower-fee');
+  });
+
+  it('strips accents and punctuation', () => {
+    expect(slugify('Café totals: never < 0!')).toBe('cafe-totals-never-0');
+  });
+
+  it('keeps filler words when nothing else remains', () => {
+    expect(slugify('It is')).toBe('it-is');
+  });
+
+  it('falls back to "rule" for text without letters or digits', () => {
+    expect(slugify('—')).toBe('rule');
+  });
+
+  it('caps the length at a word boundary', () => {
+    const slug = slugify('word '.repeat(40));
+    expect(slug.length).toBeLessThanOrEqual(64);
+    expect(slug.endsWith('-')).toBe(false);
+  });
+
+  it('always yields a valid rule id', () => {
+    fc.assert(fc.property(fc.string(), (s) => isRuleId(slugify(s))));
+  });
+});
+
+describe('isRuleId', () => {
+  it('accepts hyphenated lowercase words', () => {
+    expect(isRuleId('fee-never-negative')).toBe(true);
+  });
+
+  it.each(['', 'Fee', 'a--b', '-a', 'a-', 'a b', 'x'.repeat(65)])('rejects %j', (id) => {
+    expect(isRuleId(id)).toBe(false);
+  });
+});
+
+describe('parseAssumes', () => {
+  it('reads Assumes: lines in any case and ignores other lines', () => {
+    const description = 'Some prose.\n  Assumes: balance is zero   or greater\r\nassumes:  cap > 0\nAssumes:   \n';
+    expect(parseAssumes(description)).toEqual(['balance is zero or greater', 'cap > 0']);
+  });
+
+  it('returns nothing for an empty description', () => {
+    expect(parseAssumes('')).toEqual([]);
+  });
+});
