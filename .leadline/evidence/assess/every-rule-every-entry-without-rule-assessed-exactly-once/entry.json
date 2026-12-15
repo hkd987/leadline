@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "symbol": "assess",
+  "language": "typescript",
+  "file": "packages/core/src/state.ts",
+  "ruleId": "every-rule-every-entry-without-rule-assessed-exactly-once",
+  "rule": "Every rule and every entry without a rule is assessed exactly once",
+  "pattern": "conservation",
+  "sourceHash": "sha256:54b816ebd8ddd173fbaa165e36c1b58746adabfaa799be3d38a1b7ad97797865",
+  "ruleHash": "sha256:f0a6fb7d9cb1e08dbf0d5919a519bca6e693e72c8a473caea00cb29dfb153106",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "assess_ok",
+  "codeProofCommit": "cfc4616452dbd273e2a14286441f40b89d174c9f",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/assess/every-rule-every-entry-without-rule-assessed-exactly-once",
+  "recordedAt": "2026-12-15T13:56:55.690Z",
+  "durationSeconds": 3600
+}
