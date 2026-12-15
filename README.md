@@ -12,9 +12,10 @@ functions, a manifest that detects stale proofs, and a deterministic CI check.
 
 > **Status: pre-release.** The CLI, the Claude Code plugin and the GitHub Action run end to end, from
 > a rule to a proof re-checked in CI, on TypeScript and Python. Leadline carries its own rules (see
-> [features/core](features/core)), and all five are proved on model: `evaluatePolicy`, `summarize`,
-> `classifyEntry`, `normalizeRuleText` (under assumptions) and the `encodeEntry`/`decodeEntry` round
-> trip, in [.leadline/evidence](.leadline/evidence). [examples/python](examples/python) holds a proof
+> [features/core](features/core)) with `policy.scope` set to `exported`: 30 rules cover all 35
+> functions exported from `packages/core`, and all 30 are proved on model, 3 of them under
+> assumptions (`normalizeRuleText`, `callClosure` and `parseSymbolRef`), in
+> [.leadline/evidence](.leadline/evidence). [examples/python](examples/python) holds a proof
 > and a replayed counterexample. Java is parsed, linted, hashed and checked for staleness, but no Java
 > rule has been proved with Breeze yet, and the TypeScript and Java examples have no evidence.
 > Nothing is published to npm yet; the plugin and the action run Leadline from this repository.
@@ -119,9 +120,11 @@ pnpm affected     # the same, only for projects changed since main
 pnpm leadline -- status   # run the CLI from source on this repository
 ```
 
-Leadline checks its own rules in enforced mode. Changing a function tagged `@proves`, or the
-text of its rule, makes the evidence stale, and `pnpm check` and CI fail until the rule is
-proved again (the `prove` skill of the Claude Code plugin, then `leadline record`).
+Leadline checks its own rules in enforced mode, with `policy.scope` set to `exported`. Changing a
+function tagged `@proves`, or the text of its rule, makes the evidence stale, and `pnpm check` and
+CI fail until the rule is proved again (the `prove` skill of the Claude Code plugin, then
+`leadline record`). A new exported function in `packages/core` fails the check until a rule
+covers it.
 
 The code follows a ports-and-adapters layout enforced by [architecture.json](architecture.json):
 `core` (pure, synchronous, total) ← `ports` ← `adapters` ← `cli`. Decisions are recorded in

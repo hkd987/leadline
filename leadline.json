@@ -17,7 +17,7 @@
   "policy": {
     "mode": "enforced",
     "minRulesPerFunction": 1,
-    "scope": "tagged"
+    "scope": "exported"
   },
   "budgetMinutesPerRule": 20
 }
