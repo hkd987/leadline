@@ -1,0 +1,17 @@
+# every pair of verdicts within pre, then 6 outside it (values below 0 and above 2);
+# one case per line: x y
+0 0
+0 1
+0 2
+1 0
+1 1
+1 2
+2 0
+2 1
+2 2
+3 0
+-1 1
+2 7
+-5 -5
+100 2
+0 3

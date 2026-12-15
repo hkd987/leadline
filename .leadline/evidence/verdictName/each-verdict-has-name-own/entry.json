@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "symbol": "verdictName",
+  "language": "typescript",
+  "file": "packages/core/src/state.ts",
+  "ruleId": "each-verdict-has-name-own",
+  "rule": "Each verdict has a name of its own",
+  "pattern": "total",
+  "sourceHash": "sha256:c3e482c6813f58e0fc132a52385af3745d146c682e1d6871debcc7f0293e5373",
+  "ruleHash": "sha256:0b31e47beda2ba9d78dd9d0892e1573da9bb53fa32af2e84d7b8e66c509931ba",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "verdictName_ok",
+  "codeProofCommit": "cfc4616452dbd273e2a14286441f40b89d174c9f",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/verdictName/each-verdict-has-name-own",
+  "recordedAt": "2026-12-15T13:20:58.851Z",
+  "durationSeconds": 1500
+}

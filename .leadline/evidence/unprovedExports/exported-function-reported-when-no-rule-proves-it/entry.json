@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "symbol": "unprovedExports",
+  "language": "typescript",
+  "file": "packages/core/src/lint.ts",
+  "ruleId": "exported-function-reported-when-no-rule-proves-it",
+  "rule": "An exported domain function is reported exactly when the scope is exported and no rule proves it",
+  "pattern": "total",
+  "sourceHash": "sha256:5fad17310ebe2ed6f4149bbded967adec91d5460585244f34408e80c0d01d32c",
+  "ruleHash": "sha256:30a3ef8ea7c5e5200ed19c668efdc898e1bac40a1bcacf4ba74fbe7edc9490c0",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "unprovedExports_ok",
+  "codeProofCommit": "cfc4616452dbd273e2a14286441f40b89d174c9f",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/unprovedExports/exported-function-reported-when-no-rule-proves-it",
+  "recordedAt": "2026-12-15T13:32:02.536Z",
+  "durationSeconds": 1500
+}

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "symbol": "ruleKey",
+  "language": "typescript",
+  "file": "packages/core/src/gherkin.ts",
+  "ruleId": "rule-key-gives-back-symbol-rule-id",
+  "rule": "A rule key gives back its symbol and rule id",
+  "pattern": "round-trip",
+  "sourceHash": "sha256:988c4732a98a4cd25e17cac2668e21847f7a40a46561ffe0b2157a5b5f6e2bf9",
+  "ruleHash": "sha256:6ba752757cdd1cb254b6ea02c5c69f42e8ef1504280fdc9c841844dbb8180c40",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "ruleKey_ok",
+  "codeProofCommit": "cfc4616452dbd273e2a14286441f40b89d174c9f",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/ruleKey/rule-key-gives-back-symbol-rule-id",
+  "recordedAt": "2026-12-15T13:29:36.069Z",
+  "durationSeconds": 310
+}

@@ -12,7 +12,8 @@ Feature: Evidence and run paths
 
   @proves:evidencePath @pattern:bounds
   Rule: Evidence paths lie in the evidence folder and end with the rule id
-    Assumes: the symbol and the rule id are any strings
+    Assumes: the symbol is not ".."
+    Assumes: the rule id is lowercase ASCII words joined by single hyphens
 
     Scenario: the spec's example
       When the evidence path for "calculateFee" and "fee-never-negative-never-exceeds-cap" is made

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "symbol": "staleReasons",
+  "language": "typescript",
+  "file": "packages/core/src/state.ts",
+  "ruleId": "stale-evidence-gets-one-reason-for-each-hash-that-changed",
+  "rule": "Stale evidence gets one reason for each hash that changed",
+  "pattern": "conservation",
+  "sourceHash": "sha256:e1fb2c816323227da3b1bb4c782d249bbff68c9e1057e24cb4744991af45c378",
+  "ruleHash": "sha256:deedc7eb2b92456f221edde5990e9304ecb4d3b4842b94f974d25ebac9f99706",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "staleReasons_ok",
+  "codeProofCommit": "cfc4616452dbd273e2a14286441f40b89d174c9f",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/staleReasons/stale-evidence-gets-one-reason-for-each-hash-that-changed",
+  "recordedAt": "2026-12-15T13:29:31.861Z",
+  "durationSeconds": 1500
+}

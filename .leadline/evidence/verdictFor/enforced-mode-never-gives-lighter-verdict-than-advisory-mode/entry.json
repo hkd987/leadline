@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "symbol": "verdictFor",
+  "language": "typescript",
+  "file": "packages/core/src/state.ts",
+  "ruleId": "enforced-mode-never-gives-lighter-verdict-than-advisory-mode",
+  "rule": "Enforced mode never gives a lighter verdict than advisory mode",
+  "pattern": "monotonic",
+  "sourceHash": "sha256:c6cfb59f76e722dbab1735ad11a968d1e736834f517277e419cb86d0c368e315",
+  "ruleHash": "sha256:0c1c6bb05bb1404e7acd71764bddad63a2c995bdd35edd78bc222ae3ac2df571",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "verdictFor_ok",
+  "codeProofCommit": "cfc4616452dbd273e2a14286441f40b89d174c9f",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/verdictFor/enforced-mode-never-gives-lighter-verdict-than-advisory-mode",
+  "recordedAt": "2026-12-15T13:23:39.546Z",
+  "durationSeconds": 600
+}

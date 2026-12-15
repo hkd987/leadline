@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "symbol": "symbolDir",
+  "language": "typescript",
+  "file": "packages/core/src/paths.ts",
+  "ruleId": "symbol-folder-names-hold-only-ascii-letters-digits-dots",
+  "rule": "Symbol folder names hold only ASCII letters, digits, dots, underscores and hyphens",
+  "pattern": "bounds",
+  "sourceHash": "sha256:c0187afff5f9fd3bf49df62a60e228d46a2d65a814e1bf76c91b1a8655bbb026",
+  "ruleHash": "sha256:6c7717c72b8cbef8473c3d54b8458c073241bccb5694c923bfb40d28c45146cf",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "symbolDir_ok",
+  "codeProofCommit": "cfc4616452dbd273e2a14286441f40b89d174c9f",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/symbolDir/symbol-folder-names-hold-only-ascii-letters-digits-dots",
+  "recordedAt": "2026-12-15T13:28:56.241Z",
+  "durationSeconds": 1500
+}
