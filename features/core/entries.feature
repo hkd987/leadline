@@ -5,6 +5,7 @@ Feature: Manifest entries
   @proves:encodeEntry @proves:decodeEntry @pattern:round-trip
   Rule: Decoding an encoded entry returns the original entry
     Assumes: the entry is well formed: non-empty strings, a known language, pattern, result and lane, and schemaVersion 1
+    Assumes: a duration, when present, is a finite number of at least 0
 
     Scenario: a proved entry survives a write and a read
       Given a proved entry for "calculateFee"

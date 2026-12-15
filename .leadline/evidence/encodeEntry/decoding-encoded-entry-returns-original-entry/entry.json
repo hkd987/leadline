@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "symbol": "encodeEntry",
+  "language": "typescript",
+  "file": "packages/core/src/entry.ts",
+  "ruleId": "decoding-encoded-entry-returns-original-entry",
+  "rule": "Decoding an encoded entry returns the original entry",
+  "pattern": "round-trip",
+  "sourceHash": "sha256:7e76684ea5b34fd007532bbfe743b7e4220c356b4457cb1f4e7fd7b7bcb74803",
+  "ruleHash": "sha256:7df9cc659cd7099c89d28050950ff0b05ab7eb06b6cf494af14e46da566b4131",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "roundTrip_ok",
+  "codeProofCommit": "9cbd5975b9fc52908368241c27036e5a1c44b74c",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/encodeEntry/decoding-encoded-entry-returns-original-entry",
+  "recordedAt": "2026-12-15T02:47:56.340Z"
+}

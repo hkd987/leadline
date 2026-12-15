@@ -12,9 +12,9 @@ functions, a manifest that detects stale proofs, and a deterministic CI check.
 
 > **Status: pre-release.** The CLI, the Claude Code plugin and the GitHub Action work end to end on
 > TypeScript, Java and Python, and Leadline carries its own rules (see [features/core](features/core)).
-> Four of its five rules are proved on model so far (`evaluatePolicy`, `summarize`,
-> `classifyEntry` and `normalizeRuleText`, in [.leadline/evidence](.leadline/evidence)); the
-> repository runs in advisory mode until all five are.
+> All five of its rules are proved on model (`evaluatePolicy`, `summarize`, `classifyEntry`,
+> `normalizeRuleText` and the `encodeEntry`/`decodeEntry` round trip, in
+> [.leadline/evidence](.leadline/evidence)).
 > Nothing is published to npm yet; the plugin and the action run Leadline from this repository.
 
 ## Five minutes with Leadline
