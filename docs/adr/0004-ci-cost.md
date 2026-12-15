@@ -30,6 +30,9 @@ CI minutes are limited, so every workflow change is weighed against its minutes.
 - `ci.yml` on the first full run: 47 seconds, including install, every project's lint, typecheck,
   tests and build, and the root checks (architecture, cucumber, `leadline lint` and the hash check).
 - A Lean re-check of two pieces of evidence, with Lean already installed: about 8 seconds.
+- The `leadline.yml` job on GitHub, re-checking this repository's one proof: 35 seconds in all.
+  Installing Lean and building Breeze's package took 24 seconds, installing Leadline 1 second,
+  and the re-check 4 seconds. No cache is needed at this size.
 
 ## Consequences
 
