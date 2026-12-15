@@ -40,7 +40,7 @@ async function recheckEntry(entry: Entry, project: Project, checker: ProofChecke
   }
   const notes: string[] = [];
   if (entry.result === 'refuted') {
-    const replay = await replayer.replay(project.fs.absolute(entry.evidencePath));
+    const replay = await replayer.replay(project.fs.absolute(entry.evidencePath), project.root);
     if (replay.kind === 'reproduced') {
       notes.push('the counterexample replays');
     } else if (replay.kind === 'not-reproduced') {

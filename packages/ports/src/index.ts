@@ -106,9 +106,12 @@ export type ReplayOutcome =
   | { readonly kind: 'not-run'; readonly reason: string }
   | { readonly kind: 'error'; readonly reason: string };
 
-/** Runs the replay scripts in an evidence folder, in the language's own runtime. */
+/**
+ * Runs the replay scripts in an evidence folder, in the language's own runtime. Replays see the
+ * project's root folder in the `LEADLINE_REPO` environment variable, to import the original source.
+ */
 export interface ReplayRunner {
-  replay(evidenceDir: string): Promise<ReplayOutcome>;
+  replay(evidenceDir: string, projectRoot: string): Promise<ReplayOutcome>;
 }
 
 export interface Output {

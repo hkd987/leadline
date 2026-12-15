@@ -1,0 +1,127 @@
+name: Leadline verify
+description: Check that every Gherkin rule tagged @proves has fresh evidence, and re-check changed evidence with Lean.
+author: Leadline maintainers
+branding:
+  icon: check-circle
+  color: green
+
+inputs:
+  working-directory:
+    description: Folder that holds the config file.
+    default: .
+  config:
+    description: Config file, relative to working-directory.
+    default: leadline.json
+  recheck:
+    description: >-
+      Which evidence Lean re-checks. auto: on pull requests and pushes, the evidence they change; on
+      schedule and manual runs, all of it. all: everything. none: compare hashes only.
+    default: auto
+  base:
+    description: Git ref to compare against in auto mode. Defaults to the pull request base or the pushed range.
+    default: ''
+  code-proof:
+    description: code-proof checkout at the pinned commit. Defaults to .leadline/code-proof, else a fresh fetch.
+    default: ''
+
+outputs:
+  recheck:
+    description: What was re-checked (none, changed or all).
+    value: ${{ steps.scope.outputs.mode }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 22
+
+    # Leadline runs from its TypeScript source (Node strips the types), so only its eight runtime
+    # packages are installed: no build, no dev tools.
+    - name: Install Leadline
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      env:
+        COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+      run: corepack pnpm install --frozen-lockfile --prod --filter '@leadline/cli...' --reporter=silent
+
+    - name: Decide what to re-check
+      id: scope
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        RECHECK: ${{ inputs.recheck }}
+        BASE: ${{ inputs.base }}
+        EVENT: ${{ github.event_name }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+        PUSH_BEFORE: ${{ github.event.before }}
+      run: |
+        mode=none base=''
+        if ! compgen -G '.leadline/evidence/*/*/entry.json' >/dev/null; then
+          echo "No evidence recorded yet: nothing for Lean to re-check."
+        elif [[ "$RECHECK" == all ]]; then
+          mode=all
+        elif [[ "$RECHECK" == auto ]]; then
+          case "$EVENT" in
+            pull_request|pull_request_target) base=${BASE:-$PR_BASE} ;;
+            push) base=${BASE:-$PUSH_BEFORE} ;;
+            *) base=$BASE ;;
+          esac
+          if [[ -z "$base" || "$base" =~ ^0+$ ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            mode=all base=''
+          elif git diff --quiet "$base" HEAD -- .leadline/evidence; then
+            echo "No evidence changed since $base: hashes only."
+          else
+            mode=changed
+          fi
+        elif [[ "$RECHECK" != none ]]; then
+          echo "::error::recheck must be auto, all or none; got '$RECHECK'"
+          exit 2
+        fi
+        echo "mode=$mode" >> "$GITHUB_OUTPUT"
+        echo "base=$base" >> "$GITHUB_OUTPUT"
+
+    - name: Fetch code-proof and install Lean
+      id: lean
+      if: steps.scope.outputs.mode != 'none'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        CODE_PROOF: ${{ inputs.code-proof }}
+        CONFIG: ${{ inputs.config }}
+        PLUGIN_BIN: ${{ github.action_path }}/plugin/bin
+      run: |
+        dir=$CODE_PROOF
+        if [[ -z "$dir" && -d .leadline/code-proof ]]; then dir=.leadline/code-proof; fi
+        if [[ -z "$dir" ]]; then
+          dir="$RUNNER_TEMP/code-proof"
+          bash "$PLUGIN_BIN/fetch-code-proof.sh" "$CONFIG" "$dir"
+        fi
+        dir=$(cd "$dir" && pwd)
+        breeze="$dir/skills/code-proof/breeze"
+        [[ -d "$breeze" ]] || breeze="$dir/breeze"
+        bash "$PLUGIN_BIN/install-lean.sh" "$breeze"
+        echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+        echo "dir=$dir" >> "$GITHUB_OUTPUT"
+
+    - name: leadline verify
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        LEADLINE: ${{ github.action_path }}/packages/cli/src/bin.ts
+        CONFIG: ${{ inputs.config }}
+        MODE: ${{ steps.scope.outputs.mode }}
+        BASE: ${{ steps.scope.outputs.base }}
+        CODE_PROOF: ${{ steps.lean.outputs.dir }}
+      run: |
+        args=(verify --config "$CONFIG")
+        case "$MODE" in
+          none) args+=(--no-recheck) ;;
+          changed) args+=(--changed-since "$BASE" --code-proof "$CODE_PROOF") ;;
+          all) args+=(--code-proof "$CODE_PROOF") ;;
+        esac
+        set +e
+        node "$LEADLINE" "${args[@]}" | tee "$RUNNER_TEMP/leadline-verify.txt"
+        code=${PIPESTATUS[0]}
+        { echo '### Leadline verify'; echo; echo '```'; cat "$RUNNER_TEMP/leadline-verify.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        exit "$code"

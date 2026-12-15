@@ -1,8 +1,9 @@
 // A temp project on disk, the real adapters, and fakes for Lean, replays, git and the clock.
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { onTestFinished } from 'vitest';
 import type { Result } from '@leadline/core';
 import { ok } from '@leadline/core';
 import type { CheckOutcome, ReplayOutcome } from '@leadline/ports';
@@ -43,6 +44,9 @@ function theoremIn(file: string): CheckOutcome {
 
 export function harness(env: Readonly<Record<string, string | undefined>> = {}): Harness {
   const root = mkdtempSync(join(tmpdir(), 'leadline-cli-'));
+  onTestFinished(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   const fakes: Fakes = { checked: [], replayed: [] };
   const out: string[] = [];
   const errs: string[] = [];

@@ -5,3 +5,4 @@ coverage/
 .code-proof/
 *.tsbuildinfo
 .DS_Store
+.leadline/code-proof/

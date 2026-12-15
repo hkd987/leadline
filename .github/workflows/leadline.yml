@@ -1,0 +1,32 @@
+# Lean re-check of Leadline's own evidence, through this repository's action. It starts only when
+# evidence or the config changes, plus once a month. The hash check runs in ci.yml on every change.
+# See docs/adr/0004-ci-cost.md before changing the triggers.
+name: leadline
+
+on:
+  pull_request:
+    paths: ['.leadline/evidence/**', 'leadline.json']
+  push:
+    branches: [main]
+    paths: ['.leadline/evidence/**', 'leadline.json']
+  schedule:
+    - cron: '23 5 1 * *'
+  workflow_dispatch:
+
+concurrency:
+  group: leadline-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the re-check diffs evidence against the base commit
+          persist-credentials: false
+      - uses: ./

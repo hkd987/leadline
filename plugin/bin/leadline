@@ -1,0 +1,18 @@
+#!/bin/sh
+# Runs the Leadline CLI from its TypeScript source (Node 22.18 or later strips the types).
+# In a checkout of the Leadline repository it uses that checkout; otherwise, on first use, it clones
+# Leadline at $LEADLINE_REF (default: main) into a cache folder and installs its runtime packages.
+set -eu
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+src="$here/../../packages/cli/src/bin.ts"
+if [ ! -f "$src" ] || [ ! -d "$here/../../node_modules" ]; then
+  cache="${XDG_CACHE_HOME:-$HOME/.cache}/leadline/${LEADLINE_REF:-main}"
+  src="$cache/packages/cli/src/bin.ts"
+  if [ ! -d "$cache/node_modules" ]; then
+    echo "leadline: first run; fetching Leadline ${LEADLINE_REF:-main} into $cache" >&2
+    rm -rf "$cache"
+    git clone -q --depth 1 --branch "${LEADLINE_REF:-main}" https://github.com/hkd987/leadline "$cache"
+    (cd "$cache" && COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm install --frozen-lockfile --prod --filter '@leadline/cli...' --reporter=silent)
+  fi
+fi
+exec node "$src" "$@"

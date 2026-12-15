@@ -8,11 +8,12 @@
   },
   "scripts": {
     "check": "nx run-many -t lint typecheck test build && pnpm check:root",
-    "check:root": "node tools/check-architecture.ts && tsc -p tsconfig.json && eslint tools eslint.config.js",
+    "check:root": "node tools/check-architecture.ts && tsc -p tsconfig.json && eslint tools features eslint.config.js && cucumber-js && pnpm dogfood",
+    "dogfood": "node packages/cli/src/bin.ts lint && node packages/cli/src/bin.ts verify --no-recheck",
     "affected": "nx affected -t lint typecheck test build",
     "arch": "node tools/check-architecture.ts",
     "gen:docs": "node tools/gen-docs.ts",
-    "leadline": "node packages/cli/dist/leadline.mjs"
+    "leadline": "node packages/cli/src/bin.ts"
   },
   "devDependencies": {
     "@cucumber/cucumber": "13.3.0",

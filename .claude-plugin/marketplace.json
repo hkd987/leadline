@@ -1,0 +1,11 @@
+{
+  "name": "leadline",
+  "owner": { "name": "Leadline maintainers" },
+  "plugins": [
+    {
+      "name": "leadline",
+      "source": "./plugin",
+      "description": "Prove the Gherkin rules tagged @proves against your domain functions with code-proof's Breeze lane, and keep the evidence fresh in CI."
+    }
+  ]
+}

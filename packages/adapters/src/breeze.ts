@@ -187,12 +187,17 @@ export function breezeChecker(breezeDir: string, run: Runner = runProcess): Proo
 export const BREEZE_REPLAY = /^replay(_(wp|sc))?\.(py|c|rs)$/u;
 
 /** Runs breeze_replay.py on a folder and maps its exit code (0 reproduced, 1 not, 3 not run, 4 error). */
-export async function breezeReplay(breezeDir: string, dir: string, run: Runner = runProcess): Promise<ReplayOutcome> {
+export async function breezeReplay(
+  breezeDir: string,
+  dir: string,
+  run: Runner = runProcess,
+  env: Readonly<Record<string, string>> = {},
+): Promise<ReplayOutcome> {
   const script = join(breezeDir, 'bin', 'breeze_replay.py');
   if (!existsSync(script)) {
     return { kind: 'not-run', reason: `no Breeze replay tool at ${script}` };
   }
-  const result = await run('python3', [script, dir], { cwd: dir, timeoutMs: 10 * 60_000 });
+  const result = await run('python3', [script, dir], { cwd: dir, timeoutMs: 10 * 60_000, env });
   if (result.kind === 'failed') {
     return { kind: 'error', reason: `breeze_replay.py could not run: ${result.reason}` };
   }

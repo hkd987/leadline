@@ -42,20 +42,23 @@ function exitOutcome(what: string, result: RunResult): ReplayOutcome {
   return { kind: 'error', reason: `${what} exited ${result.code}, not 42 or 0: ${tail}` };
 }
 
-async function javaReplay(dir: string, files: readonly string[], run: Runner): Promise<ReplayOutcome> {
+type Env = Readonly<Record<string, string>>;
+
+async function javaReplay(dir: string, files: readonly string[], run: Runner, env: Env): Promise<ReplayOutcome> {
   const classes = join(dir, '.classes');
   const sources = files.filter((f) => f.endsWith('.java'));
-  const compiled = await run('javac', ['-d', classes, ...sources], { cwd: dir, timeoutMs: TIMEOUT_MS });
+  const compiled = await run('javac', ['-d', classes, ...sources], { cwd: dir, timeoutMs: TIMEOUT_MS, env });
   if (compiled.kind === 'failed' || compiled.code !== 0) {
     return { kind: 'error', reason: `javac failed: ${compiled.kind === 'failed' ? compiled.reason : compiled.stderr.trim()}` };
   }
-  return exitOutcome('Replay.java', await run('java', ['-cp', classes, 'Replay'], { cwd: dir, timeoutMs: TIMEOUT_MS }));
+  return exitOutcome('Replay.java', await run('java', ['-cp', classes, 'Replay'], { cwd: dir, timeoutMs: TIMEOUT_MS, env }));
 }
 
 /** Runs every replay in an evidence folder, in a scratch copy so the repository stays untouched. */
 export function replayRunner(breezeDir: string, run: Runner = runProcess): ReplayRunner {
   return {
-    async replay(evidenceDir) {
+    async replay(evidenceDir, projectRoot) {
+      const env: Env = { LEADLINE_REPO: projectRoot };
       const files = listFiles(evidenceDir).filter((f) => !f.includes('/'));
       const breeze = files.some((f) => BREEZE_REPLAY.test(f));
       const node = files.filter((f) => TS_REPLAY.test(f));
@@ -68,13 +71,13 @@ export function replayRunner(breezeDir: string, run: Runner = runProcess): Repla
         cpSync(evidenceDir, scratch, { recursive: true });
         const outcomes: ReplayOutcome[] = [];
         if (breeze) {
-          outcomes.push(await breezeReplay(breezeDir, scratch, run));
+          outcomes.push(await breezeReplay(breezeDir, scratch, run, env));
         }
         for (const file of node) {
-          outcomes.push(exitOutcome(file, await run('node', [file], { cwd: scratch, timeoutMs: TIMEOUT_MS })));
+          outcomes.push(exitOutcome(file, await run('node', [file], { cwd: scratch, timeoutMs: TIMEOUT_MS, env })));
         }
         if (java) {
-          outcomes.push(await javaReplay(scratch, files, run));
+          outcomes.push(await javaReplay(scratch, files, run, env));
         }
         return combine(outcomes);
       } finally {

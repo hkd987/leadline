@@ -10,8 +10,31 @@ with no LLM calls.
 Leadline wraps code-proof and does not fork it. It adds what code-proof lacks: a mapping from rules to
 functions, a manifest that detects stale proofs, and a deterministic CI check.
 
-> **Status: under construction (milestone 1, core CLI).** The core model, config and manifest formats
-> are in place. Commands are landing one at a time; see [docs/cli.md](docs/cli.md).
+> **Status: pre-release.** The CLI, the Claude Code plugin and the GitHub Action work end to end on
+> TypeScript, Java and Python, and Leadline carries its own rules (see [features/core](features/core)).
+> Nothing is published to npm yet; the plugin and the action run Leadline from this repository.
+
+## Five minutes with Leadline
+
+1. **Install the plugins** in Claude Code:
+
+   ```text
+   /plugin marketplace add facebookresearch/code-proof
+   /plugin install code-proof@code-proof
+   /plugin marketplace add hkd987/leadline
+   /plugin install leadline@leadline
+   ```
+
+2. **Set up the repository**: ask Claude Code to "set up leadline". The `leadline-setup` skill writes
+   `leadline.json`, points it at your domain code, fetches code-proof at the pinned commit and Lean, and
+   adds the CI check.
+3. **Tag a rule** in a feature file (below), then ask Claude Code to "prove the pending rules". The
+   `leadline-prove` skill runs `leadline plan`, proves each rule with code-proof's Breeze lane, records
+   the evidence under `.leadline/evidence/` and writes a regression test for any counterexample.
+4. **Commit the evidence** with the change. CI runs `leadline verify`: it checks that every rule has
+   evidence for the current rule text and source, and re-checks changed evidence with Lean.
+
+The same steps by hand: [docs/cli.md](docs/cli.md) lists every command and flag.
 
 ## Writing a provable rule
 
@@ -53,16 +76,35 @@ A counterexample is a fact about the real code; a proof is a fact about a model 
 Leadline reports a proved rule as "rule proved on model (Breeze)", never as "verified" or
 "guaranteed". A proved rule does not replace a test.
 
-## Exit codes
+## In CI
 
-`0` pass, `1` failed check, `2` usage or config error.
+```yaml
+- uses: actions/checkout@v7
+  with:
+    fetch-depth: 0
+- uses: hkd987/leadline@main
+```
+
+On a pull request the action compares hashes for every rule and re-checks with Lean only the evidence
+the pull request changed; it installs Lean only then. Set `recheck: all` on a schedule to re-check
+everything. What fails depends on `policy.mode` in `leadline.json`:
+
+| State | Advisory | Enforced |
+| --- | --- | --- |
+| proved | pass | pass |
+| stale, missing, orphaned | warn | fail |
+| inconclusive | warn | fail, unless signed off |
+| refuted, recheck-failed, unresolved | fail | fail |
+
+Exit codes: `0` pass, `1` failed check, `2` usage or config error.
 
 ## Development
 
 ```sh
 pnpm install
-pnpm check        # lint, typecheck, test (100% coverage), build, architecture check
+pnpm check        # lint, typecheck, test (100% coverage), build, architecture, cucumber, dogfood
 pnpm affected     # the same, only for projects changed since main
+pnpm leadline -- status   # run the CLI from source on this repository
 ```
 
 The code follows a ports-and-adapters layout enforced by [architecture.json](architecture.json):

@@ -68,6 +68,11 @@ export function nodeFileSystem(root: string): FileSystem {
   };
 }
 
+/** Matches like the file system's glob: any positive pattern, and none of the `!` exclusions. */
 export const picomatchMatcher: GlobMatcher = {
-  matches: (path, patterns) => picomatch([...patterns])(path),
+  matches(path, patterns) {
+    const include = patterns.filter((p) => !p.startsWith('!'));
+    const exclude = patterns.filter((p) => p.startsWith('!')).map((p) => p.slice(1));
+    return include.length > 0 && picomatch(include)(path) && (exclude.length === 0 || !picomatch(exclude)(path));
+  },
 };

@@ -1,0 +1,8 @@
+{
+  "name": "leadline",
+  "version": "0.0.0",
+  "description": "Rule-level code proof for Cucumber projects: prove Gherkin rules tagged @proves with code-proof's Breeze lane, record the evidence, and keep it fresh in CI.",
+  "license": "Apache-2.0",
+  "repository": "https://github.com/hkd987/leadline",
+  "keywords": ["cucumber", "gherkin", "lean", "proof", "code-proof", "bdd"]
+}

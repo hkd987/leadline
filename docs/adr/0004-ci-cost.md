@@ -12,10 +12,24 @@ CI minutes are limited, so every workflow change is weighed against its minutes.
   changes do not trigger it. A newer push cancels a running check for the same branch or pull request.
 - `timeout-minutes: 10`. pnpm's store is cached by `actions/setup-node`. No Nx Cloud, no remote cache.
 - Actions are pinned by commit.
-- **Lean only when needed.** `leadline verify` re-checks evidence with Lean, which takes minutes to
-  install. Pull requests install it only when they touch evidence (`.leadline/evidence/**`) and
-  re-check only that evidence; everything else gets the hash check, which needs no Lean.
-- A full re-check of all evidence runs on a schedule (weekly), not on every push.
+- **Lean only when needed.** `leadline verify` re-checks evidence with Lean, whose toolchain is a
+  600 MB download and 3 GB unpacked, too big to cache usefully. The hash check (`verify
+  --no-recheck`, about a second) runs in `ci.yml` on every change. The Lean re-check lives in a
+  separate workflow, `.github/workflows/leadline.yml`, whose `paths` filter means it does not even
+  start unless `.leadline/evidence/**` or `leadline.json` changed; it then re-checks only the evidence
+  that changed.
+- A full re-check of all evidence runs once a month, not on every push. With pinned code-proof and
+  Lean, a re-check of unchanged evidence can only differ through the runner image, so monthly is
+  enough.
+- The published action (`action.yml`) follows the same rules for users: it installs Leadline's eight
+  runtime packages and runs it from source (no build step), and installs Lean only when evidence
+  needs a re-check.
+
+## Measured
+
+- `ci.yml` on the first full run: 47 seconds, including install, every project's lint, typecheck,
+  tests and build, and the root checks (architecture, cucumber, `leadline lint` and the hash check).
+- A Lean re-check of two pieces of evidence, with Lean already installed: about 8 seconds.
 
 ## Consequences
 

@@ -60,4 +60,12 @@ describe('picomatchMatcher', () => {
     expect(picomatchMatcher.matches('src/domain/fee.ts', ['src/domain/**/*.ts'])).toBe(true);
     expect(picomatchMatcher.matches('src/adapters/db.ts', ['src/domain/**/*.ts', 'lib/**'])).toBe(false);
   });
+
+  it('honors ! exclusions, as the file system glob does', () => {
+    const globs = ['src/**/*.ts', '!**/*.test.ts'];
+    expect(picomatchMatcher.matches('src/fee.ts', globs)).toBe(true);
+    expect(picomatchMatcher.matches('src/fee.test.ts', globs)).toBe(false);
+    expect(picomatchMatcher.matches('lib/fee.ts', globs)).toBe(false);
+    expect(picomatchMatcher.matches('lib/fee.ts', ['!**/*.test.ts'])).toBe(false);
+  });
 });

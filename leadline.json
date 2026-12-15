@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "features": [
+    "features/**/*.feature"
+  ],
+  "domain": {
+    "typescript": [
+      "packages/core/src/**/*.ts",
+      "!**/*.test.ts",
+      "!**/*.test-support.ts",
+      "!**/index.ts"
+    ]
+  },
+  "codeProof": {
+    "commit": "9cbd5975b9fc52908368241c27036e5a1c44b74c"
+  },
+  "policy": {
+    "mode": "advisory",
+    "minRulesPerFunction": 1,
+    "scope": "tagged"
+  },
+  "budgetMinutesPerRule": 20
+}
