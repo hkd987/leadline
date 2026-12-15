@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "symbol": "evaluatePolicy",
+  "language": "typescript",
+  "file": "packages/core/src/state.ts",
+  "ruleId": "adding-failing-verdict-never-turns-failing-check-into-pass",
+  "rule": "Adding a failing verdict never turns a failing check into a pass",
+  "pattern": "monotonic",
+  "sourceHash": "sha256:2020404fd4d7042adc370b7ddc7d3715bb18f6ac536191f668b97a69d7b8f3be",
+  "ruleHash": "sha256:318ef1f0470525b6b4683696bbd51ce7e1ad329c070f809a576fbb0ff554918b",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "evaluatePolicy_ok",
+  "codeProofCommit": "9cbd5975b9fc52908368241c27036e5a1c44b74c",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/evaluatePolicy/adding-failing-verdict-never-turns-failing-check-into-pass",
+  "recordedAt": "2026-12-15T01:19:01.883Z"
+}

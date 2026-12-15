@@ -28,8 +28,11 @@ ledger must establish. Every recipe still needs a `LEDGER.md` row with its class
 ## Native comparison and replay
 
 - **Difftests.** Write the driver as `difftest/driver.ts` and run it with `node difftest/driver.ts`
-  (Node 22.18 and later run TypeScript directly). It imports the unchanged source by its path in the
-  repository and prints one result per input, in the format `bin/difftest-compare` expects.
+  (Node 22.18 and later run TypeScript directly). It imports the unchanged source from the repository
+  root in `LEADLINE_REPO`, which `difftest/run.sh` sets from `git rev-parse --show-toplevel`, so the
+  driver still runs once `leadline record` has moved the folder under `.leadline/evidence/`. It
+  prints one result per input, in the format `bin/difftest-compare` expects. Leadline's own
+  evidence for `evaluatePolicy` (`.leadline/evidence/evaluatePolicy/`) is a worked example.
 - **Replay.** Breeze's replay tool runs Python, C and Rust only. For a TypeScript counterexample, write
   `replay.ts` in the run folder: it calls the original function with the witness and exits `42` when
   the rule is broken, `0` when it holds. `leadline verify` re-runs it with Node from a scratch copy of
