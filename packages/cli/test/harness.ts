@@ -1,0 +1,142 @@
+// A temp project on disk, the real adapters, and fakes for Lean, replays, git and the clock.
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { Result } from '@leadline/core';
+import { ok } from '@leadline/core';
+import type { CheckOutcome, ReplayOutcome } from '@leadline/ports';
+import type { Deps } from '../src/deps.ts';
+import { main } from '../src/main.ts';
+import { systemDeps } from '../src/wiring.ts';
+
+export const BREEZE_FIXTURES = fileURLToPath(new URL('../../adapters/test/fixtures/breeze/', import.meta.url));
+export const NOW = '2026-12-15T10:00:00.000Z';
+
+export interface Fakes {
+  /** Overrides the checker; by default every file passes with the theorem it holds. */
+  check?: (file: string) => CheckOutcome;
+  replay?: ReplayOutcome;
+  changed?: Result<readonly string[], string>;
+  checked: string[];
+  replayed: string[];
+}
+
+export interface Harness {
+  readonly root: string;
+  readonly fakes: Fakes;
+  /** The dependencies `run` uses; replace fields to fake more. */
+  deps: Deps;
+  write(path: string, text: string): void;
+  read(path: string): string;
+  /** Copies a recorded code-proof run into `.code-proof/breeze/<name>`. */
+  copyRun(fixture: string, name: string): string;
+  run(...argv: string[]): Promise<{ code: number; out: string; err: string }>;
+  /** A code-proof checkout with a Breeze checker, as `findBreeze` expects. */
+  codeProof(dir?: string): string;
+}
+
+function theoremIn(file: string): CheckOutcome {
+  const theorem = /^theorem\s+(\w+_(?:not_)?ok)\b/mu.exec(readFileSync(file, 'utf8'))?.[1] ?? 'none';
+  return { kind: 'passed', theorem, verdict: theorem.endsWith('_not_ok') ? 'refutation' : 'proof' };
+}
+
+export function harness(env: Readonly<Record<string, string | undefined>> = {}): Harness {
+  const root = mkdtempSync(join(tmpdir(), 'leadline-cli-'));
+  const fakes: Fakes = { checked: [], replayed: [] };
+  const out: string[] = [];
+  const errs: string[] = [];
+  const real = systemDeps(root, { HOME: join(root, 'home'), ...env }, { out: (t) => out.push(t), err: (t) => errs.push(t) });
+  const deps: Deps = {
+    ...real,
+    clock: { now: () => NOW },
+    git: () => ({ changedFiles: () => Promise.resolve(fakes.changed ?? ok([])) }),
+    checker: () => ({
+      check(file) {
+        fakes.checked.push(file.slice(root.length + 1));
+        return Promise.resolve((fakes.check ?? theoremIn)(file));
+      },
+    }),
+    replayer: () => ({
+      replay(dir) {
+        fakes.replayed.push(dir.slice(root.length + 1));
+        return Promise.resolve(fakes.replay ?? { kind: 'reproduced' });
+      },
+    }),
+  };
+  const write = (path: string, text: string): void => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  };
+  const h: Harness = {
+    root,
+    fakes,
+    deps,
+    write,
+    read: (path) => readFileSync(join(root, path), 'utf8'),
+    copyRun(fixture, name) {
+      const to = `.code-proof/breeze/${name}`;
+      cpSync(join(BREEZE_FIXTURES, fixture), join(root, to), { recursive: true });
+      return to;
+    },
+    async run(...argv) {
+      out.length = 0;
+      errs.length = 0;
+      const code = await main(argv, h.deps);
+      return { code, out: out.join('\n'), err: errs.join('\n') };
+    },
+    codeProof(dir = 'code-proof') {
+      write(`${dir}/skills/code-proof/breeze/bin/breeze_check.py`, '# fake\n');
+      write(`${dir}/skills/code-proof/breeze/lean/lean-toolchain`, 'leanprover/lean4:v4.35.0\n');
+      return join(root, dir);
+    },
+  };
+  return h;
+}
+
+/** A Python project with two rules: max3 (proved in the fixtures) and slot (refuted). */
+export const MAX3 = `def max3(a, b, c):
+    return max2(max2(a, b), c)
+
+
+def max2(a, b):
+    return a if a >= b else b
+`;
+
+export const SLOT = `TABLE = ["a", "b", "c", "d", "e", "f", "g", "h"]
+
+
+def slot(name):
+    return TABLE[abs(hash(name)) % 10]
+`;
+
+export const FEATURE = `Feature: Helpers
+
+  @proves:max3 @pattern:bounds
+  Rule: max3 returns the largest input
+    Assumes: integers only
+
+    Scenario: three numbers
+      Given the numbers 1, 3 and 2
+      Then max3 is 3
+
+  @proves:slot @pattern:total
+  Rule: slot is defined for every name
+    Assumes: any string
+
+    Scenario: a name
+      Given the name "x"
+      Then slot returns a table entry
+`;
+
+export async function pythonProject(env: Readonly<Record<string, string | undefined>> = {}): Promise<Harness> {
+  const h = harness(env);
+  const init = await h.run('init', '--languages', 'python');
+  if (init.code !== 0) {
+    throw new Error(init.err);
+  }
+  h.write('src/app/domain/max3.py', MAX3);
+  h.write('src/app/domain/slot.py', SLOT);
+  h.write('features/helpers.feature', FEATURE);
+  return h;
+}

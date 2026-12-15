@@ -33,6 +33,7 @@ Validate one Breeze run and copy its evidence, with hashes, into the manifest.
 | `--rule <symbol#rule-id>` | The rule the run is for (default: read from the run folder name). |
 | `--duration <seconds>` | Wall-clock time the proof attempt took, for cost reporting. |
 | `--regression-test <path>` | Regression test written for a counterexample. |
+| `--code-proof <dir>` | code-proof checkout or installed skill at the pinned commit (default: $LEADLINE_CODE_PROOF, .leadline/code-proof, ~/.claude/skills/code-proof or ~/.agents/skills/code-proof). |
 | `--json` | Print machine-readable JSON instead of text. |
 | `--config <file>` | Config file to use (default: leadline.json). |
 
@@ -44,7 +45,7 @@ Check the manifest is complete and fresh and re-check the evidence; exit 1 on fa
 | --- | --- |
 | `--changed-since <ref>` | Re-check only evidence changed since this git ref; hashes are checked for all. |
 | `--no-recheck` | Check hashes only; skip Lean, the proof checker and replays. The report says so. |
-| `--code-proof <dir>` | code-proof checkout at the pinned commit (default: $LEADLINE_CODE_PROOF or .leadline/code-proof). |
+| `--code-proof <dir>` | code-proof checkout or installed skill at the pinned commit (default: $LEADLINE_CODE_PROOF, .leadline/code-proof, ~/.claude/skills/code-proof or ~/.agents/skills/code-proof). |
 | `--json` | Print machine-readable JSON instead of text. |
 | `--config <file>` | Config file to use (default: leadline.json). |
 

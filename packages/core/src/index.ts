@@ -8,3 +8,4 @@ export * from './result.ts';
 export * from './state.ts';
 export * from './symbols.ts';
 export * from './text.ts';
+export * from './lint.ts';

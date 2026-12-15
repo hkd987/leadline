@@ -16,6 +16,15 @@ export interface CommandDef {
 
 const JSON_FLAG: FlagDef = { name: 'json', description: 'Print machine-readable JSON instead of text.' };
 const CONFIG_FLAG: FlagDef = { name: 'config', value: '<file>', description: 'Config file to use (default: leadline.json).' };
+const CODE_PROOF_FLAG: FlagDef = {
+  name: 'code-proof',
+  value: '<dir>',
+  description:
+    'code-proof checkout or installed skill at the pinned commit (default: $LEADLINE_CODE_PROOF, .leadline/code-proof, ~/.claude/skills/code-proof or ~/.agents/skills/code-proof).',
+};
+
+/** The code-proof commit Leadline is tested with; `init` pins it. */
+export const CODE_PROOF_COMMIT = '9cbd5975b9fc52908368241c27036e5a1c44b74c';
 
 export const COMMANDS: readonly CommandDef[] = [
   {
@@ -42,6 +51,7 @@ export const COMMANDS: readonly CommandDef[] = [
       { name: 'rule', value: '<symbol#rule-id>', description: 'The rule the run is for (default: read from the run folder name).' },
       { name: 'duration', value: '<seconds>', description: 'Wall-clock time the proof attempt took, for cost reporting.' },
       { name: 'regression-test', value: '<path>', description: 'Regression test written for a counterexample.' },
+      CODE_PROOF_FLAG,
       JSON_FLAG,
       CONFIG_FLAG,
     ],
@@ -53,7 +63,7 @@ export const COMMANDS: readonly CommandDef[] = [
     flags: [
       { name: 'changed-since', value: '<ref>', description: 'Re-check only evidence changed since this git ref; hashes are checked for all.' },
       { name: 'no-recheck', description: 'Check hashes only; skip Lean, the proof checker and replays. The report says so.' },
-      { name: 'code-proof', value: '<dir>', description: 'code-proof checkout at the pinned commit (default: $LEADLINE_CODE_PROOF or .leadline/code-proof).' },
+      CODE_PROOF_FLAG,
       JSON_FLAG,
       CONFIG_FLAG,
     ],

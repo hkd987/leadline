@@ -1,33 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { main, VERSION } from './main.ts';
-
-function capture() {
-  const out: string[] = [];
-  const err: string[] = [];
-  return { out, err, output: { out: (t: string) => out.push(t), err: (t: string) => err.push(t) } };
-}
+import { handlerFor, VERSION } from './main.ts';
+import { COMMANDS } from './commands.ts';
+import { harness } from '../test/harness.ts';
 
 describe('main', () => {
   it('prints help and exits 0', async () => {
-    const io = capture();
-    expect(await main([], { output: io.output })).toBe(0);
-    expect(io.out.join('')).toContain('Commands:');
+    const r = await harness().run();
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('Commands:');
   });
 
   it('prints the version', async () => {
-    const io = capture();
-    expect(await main(['--version'], { output: io.output })).toBe(0);
-    expect(io.out).toEqual([VERSION]);
+    expect((await harness().run('--version')).out).toBe(VERSION);
   });
 
   it('exits 2 on a usage error', async () => {
-    const io = capture();
-    expect(await main(['nope'], { output: io.output })).toBe(2);
-    expect(io.err).toEqual(['Unknown command "nope". Run "leadline --help" for the list.']);
+    expect(await harness().run('nope')).toMatchObject({ code: 2, err: 'Unknown command "nope". Run "leadline --help" for the list.' });
   });
 
-  it('exits 2 for commands that are not built yet', async () => {
-    const io = capture();
-    expect(await main(['status'], { output: io.output })).toBe(2);
+  it('has a handler for every command', async () => {
+    const h = harness();
+    const command = { name: 'nope', args: [], summary: '', flags: [] };
+    expect(await handlerFor('nope')({ command, positionals: [], flags: new Map() }, h.deps)).toBe(2);
+    expect(COMMANDS.map((c) => handlerFor(c.name) === handlerFor('nope'))).not.toContain(true);
   });
 });
