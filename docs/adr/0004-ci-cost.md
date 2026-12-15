@@ -35,6 +35,9 @@ CI minutes are limited, so every workflow change is weighed against its minutes.
 - The `leadline.yml` job on GitHub, re-checking this repository's one proof: 35 seconds in all.
   Installing Lean and building Breeze's package took 24 seconds, installing Leadline 1 second,
   and the re-check 4 seconds. No cache is needed at this size.
+- A full Lean re-check of all 30 rules on a 4-core machine, with no cache and 4 jobs: about
+  3 minutes. Re-checks run in parallel up to the runner's core count, so the monthly full run and a
+  change of the code-proof pin stay within the job's 20-minute timeout.
 
 ## Consequences
 
