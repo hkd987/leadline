@@ -62,6 +62,41 @@ describe('leadline verify', () => {
     expect((await h.run('verify')).out).toContain(`  recheck-failed  ${SLOT_KEY}  evidence failed the re-check; the counterexample no longer reproduces`);
   });
 
+  it('re-runs the differential test against the live files the source hash covers', async () => {
+    const h = await recorded();
+    expect(await h.run('verify')).toMatchObject({ code: 1 });
+    expect(h.fakes.difftested).toEqual([
+      { dir: MAX3_EVIDENCE, live: ['src/app/domain/max3.py'] },
+      { dir: SLOT_EVIDENCE, live: ['src/app/domain/slot.py'] },
+    ]);
+  });
+
+  it('fails evidence whose differential test disagrees with the live code or does not run to the end', async () => {
+    const h = await recorded(true);
+    h.fakes.difftest = { kind: 'disagreed', detail: 'difftest max3: 40 agreed, 3 disagreed' };
+    let r = await h.run('verify');
+    expect(r.code).toBe(1);
+    expect(r.out).toContain(
+      `recheck-failed  ${MAX3_KEY}  evidence failed the re-check; the differential test disagrees with the live code: difftest max3: 40 agreed, 3 disagreed`,
+    );
+    h.fakes.difftest = { kind: 'failed', reason: 'difftest/run.sh exited 2: no node' };
+    r = await h.run('verify');
+    expect(r.code).toBe(1);
+    expect(r.out).toContain('the differential test did not run to the end: difftest/run.sh exited 2: no node');
+  });
+
+  it('notes a differential test that cannot run here, and a proof without one', async () => {
+    const h = await recorded();
+    h.fakes.replay = { kind: 'reproduced' };
+    h.fakes.difftest = { kind: 'not-checkable', reason: 'difftest max3: not checkable here (no ASan)' };
+    let r = await h.run('verify');
+    expect(r.out).toContain(`  proved   ${MAX3_KEY}   rule proved on model (Breeze); differential test not checkable here: difftest max3: not checkable here (no ASan)`);
+    h.fakes.difftest = { kind: 'none' };
+    r = await h.run('verify');
+    expect(r.out).toContain(`  proved   ${MAX3_KEY}   rule proved on model (Breeze); no differential test in the evidence: nothing compares the model with the live code`);
+    expect(r.out).toContain(`  refuted  ${SLOT_KEY}  counterexample found on model (Breeze); the counterexample replays`);
+  });
+
   it('marks evidence that fails the checker, checks as the wrong verdict or names another theorem', async () => {
     const h = await recorded(true);
     h.fakes.check = () => ({ kind: 'failed', reason: 'audit: sorry found' });
@@ -138,14 +173,17 @@ describe('leadline verify', () => {
   it('says how many checks came from the cache', async () => {
     const h = await recorded(true);
     h.fakes.check = () => ({ kind: 'passed', theorem: 'max3_ok', verdict: 'proof', cached: true });
+    h.fakes.difftest = { kind: 'agreed', cached: true };
     const r = await h.run('verify');
     expect(r.code).toBe(0);
     expect(r.out).toContain(
       'Re-checked 1 of 1 fresh entries (1 passed before on this machine with the same files, code-proof commit and Lean; --no-cache runs them again).',
     );
     expect(JSON.parse((await h.run('verify', '--json')).out)).toMatchObject({ recheck: { rechecked: 1, cached: 1, fresh: 1 } });
-    h.fakes.check = () => ({ kind: 'passed', theorem: 'max3_ok', verdict: 'proof' });
+    h.fakes.difftest = { kind: 'agreed' };
     expect(JSON.parse((await h.run('verify', '--json')).out)).toMatchObject({ recheck: { rechecked: 1, cached: 0, fresh: 1 } });
+    h.fakes.difftest = { kind: 'none' };
+    expect(JSON.parse((await h.run('verify', '--json')).out)).toMatchObject({ recheck: { rechecked: 1, cached: 1, fresh: 1 } });
   });
 
   it('warns when the code-proof copy it re-checks with is not at the pinned commit', async () => {

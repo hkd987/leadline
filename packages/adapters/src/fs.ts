@@ -53,6 +53,11 @@ export function nodeFileSystem(root: string): FileSystem {
         if (!statSync(source).isDirectory()) {
           return Promise.resolve(err({ path: from, message: 'not a directory' }));
         }
+        const target = at(to);
+        const within = (a: string, b: string): boolean => `${a}/`.startsWith(`${b}/`);
+        if (within(target, source) || within(source, target)) {
+          return Promise.resolve(err({ path: to, message: `overlaps ${from}, which it would replace` }));
+        }
         const files = listFiles(source).filter(keep);
         rmSync(at(to), { recursive: true, force: true });
         mkdirSync(at(to), { recursive: true });

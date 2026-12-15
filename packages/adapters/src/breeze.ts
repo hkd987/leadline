@@ -2,11 +2,12 @@
 // Verify.lean theorems, LEDGER.md freeze hashes, and the output of breeze_check.py and
 // breeze_replay.py. An upstream format change should touch this file only (spec: Security and operations).
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import type { Result } from '@leadline/core';
 import { err, ok } from '@leadline/core';
-import type { BreezeReader, BreezeRun, CheckCache, CheckOutcome, ProofChecker, ReplayOutcome } from '@leadline/ports';
+import type { BreezeReader, BreezeRun, CheckCache, CheckOutcome, DifftestOutcome, DifftestRunner, ProofChecker, ReplayOutcome } from '@leadline/ports';
 import { listFiles } from './fs.ts';
 import type { RunResult, Runner } from './process.ts';
 import { runProcess } from './process.ts';
@@ -102,7 +103,7 @@ export const breezeReader: BreezeReader = {
         problems.push(`${file} must hold exactly one theorem named <x>_ok or <x>_not_ok; found ${found.length}`);
       }
       theorems.push(...found);
-      const ledger = file.replace(/^Verify/u, 'LEDGER').replace(/\.lean$/u, '.md');
+      const ledger = ledgerOf(file);
       const frozen = files.includes(ledger) ? lastMatch(read(ledger), FROZEN) : undefined;
       if (frozen === undefined) {
         problems.push(`${ledger} has no "frozen: <sha256>" line; Breeze freezes the spec before the proof`);
@@ -130,6 +131,7 @@ export const breezeReader: BreezeReader = {
         ...(frozenHash === undefined ? {} : { frozenHash }),
         evidenceFiles: files.filter((f) => isEvidenceFile(f, statSync(join(dir, f)).size)),
         ...(witness === undefined ? {} : { witness }),
+        input: read('INPUT.md'),
       }),
     );
   },
@@ -173,20 +175,25 @@ export function recheckKey(verifyFile: string, codeProofCommit: string, toolchai
   return createHash('sha256').update(JSON.stringify(inputs), 'utf8').digest('hex');
 }
 
-function remembered(file: string): CheckOutcome | undefined {
+/** A remembered pass, or undefined for a miss or an entry that cannot be read. */
+function recall(file: string): Record<string, unknown> | undefined {
   try {
-    const { theorem, verdict } = JSON.parse(readFileSync(file, 'utf8')) as { theorem?: unknown; verdict?: unknown };
-    return typeof theorem === 'string' && (verdict === 'proof' || verdict === 'refutation') ? { kind: 'passed', theorem, verdict, cached: true } : undefined;
+    return JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
   } catch {
     return undefined;
   }
 }
 
+function remembered(file: string): CheckOutcome | undefined {
+  const { theorem, verdict } = recall(file) ?? {};
+  return typeof theorem === 'string' && (verdict === 'proof' || verdict === 'refutation') ? { kind: 'passed', theorem, verdict, cached: true } : undefined;
+}
+
 /** Remembers a pass; the cache only saves time, so a failure to write it is ignored. */
-function remember(file: string, theorem: string, verdict: string): void {
+function remember(file: string, value: Readonly<Record<string, unknown>>): void {
   try {
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(`${file}.${process.pid}.tmp`, `${JSON.stringify({ theorem, verdict })}\n`);
+    writeFileSync(`${file}.${process.pid}.tmp`, `${JSON.stringify(value)}\n`);
     renameSync(`${file}.${process.pid}.tmp`, file);
   } catch {
     // An unwritable cache is a cache miss next time.
@@ -229,7 +236,7 @@ export function breezeChecker(breezeDir: string, run: Runner = runProcess, cache
     }
     const outcome = await uncached(verifyFile);
     if (file !== undefined && outcome.kind === 'passed') {
-      remember(file, outcome.theorem, outcome.verdict);
+      remember(file, { theorem: outcome.theorem, verdict: outcome.verdict });
     }
     return outcome;
   };
@@ -265,4 +272,78 @@ export async function breezeReplay(
     default:
       return { kind: 'error', reason: summary || result.stderr.trim() };
   }
+}
+
+const DIFFTEST = join('difftest', 'run.sh');
+
+/**
+ * What a differential test said: its tally (`difftest <name>: ...`, on stdout by convention, while
+ * each disagreeing input goes to stderr), else the last line it printed.
+ */
+function lastLine(r: RunResult): string {
+  const lines = `${r.stdout}\n${r.stderr}`.split('\n').map((l) => l.trim()).filter((l) => l.length > 0);
+  return lines.findLast((l) => l.startsWith('difftest ')) ?? lines.at(-1) ?? 'no output';
+}
+
+/** Maps run.sh's exit code: 0 all agreed, 1 some disagreed, 2 some failed to run, 3 not checkable here. */
+export function difftestOutcome(r: RunResult): DifftestOutcome {
+  if (r.kind === 'failed') {
+    return { kind: 'failed', reason: `difftest/run.sh did not finish: ${r.reason}` };
+  }
+  switch (r.code) {
+    case 0:
+      return { kind: 'agreed' };
+    case 1:
+      return { kind: 'disagreed', detail: lastLine(r) };
+    case 3:
+      return { kind: 'not-checkable', reason: lastLine(r) };
+    default:
+      return { kind: 'failed', reason: `difftest/run.sh exited ${r.code}: ${lastLine(r)}` };
+  }
+}
+
+/** The key an agreement is remembered by: the test and copies as run, the live files, the code-proof commit and the toolchain. */
+function difftestKey(copy: string, liveFiles: readonly string[], codeProofCommit: string, toolchain: string): string {
+  const files = listFiles(copy).map((f) => [f, readFileSync(join(copy, f), 'utf8')]);
+  const live = liveFiles.map((f) => [f, existsSync(f) ? readFileSync(f, 'utf8') : null]);
+  return createHash('sha256').update(JSON.stringify(['leadline-difftest/1', codeProofCommit, toolchain, files, live]), 'utf8').digest('hex');
+}
+
+/**
+ * Re-runs an evidence folder's differential test, `difftest/run.sh`, against the live code. It runs
+ * in a scratch copy laid out like Breeze's own examples (the run in `examples/<name>/`, beside links
+ * to the Breeze folder's `lean/` and `bin/`), with each live file in place of the run's copy of the
+ * same name, and with `BREEZE` and `LEADLINE_REPO` set. With a cache, an agreement is remembered.
+ */
+export function breezeDifftest(breezeDir: string, run: Runner = runProcess, cache?: CheckCache): DifftestRunner {
+  const toolchain = breezeToolchain(breezeDir) ?? 'unknown';
+  return {
+    async run(evidenceDir, projectRoot, liveFiles) {
+      if (!existsSync(join(evidenceDir, DIFFTEST))) {
+        return { kind: 'none' };
+      }
+      const scratch = mkdtempSync(join(tmpdir(), 'leadline-difftest-'));
+      try {
+        const copy = join(scratch, 'examples', basename(evidenceDir));
+        cpSync(evidenceDir, copy, { recursive: true });
+        for (const live of liveFiles.filter((f) => existsSync(join(copy, basename(f))))) {
+          copyFileSync(live, join(copy, basename(live)));
+        }
+        symlinkSync(join(breezeDir, 'lean'), join(scratch, 'lean'));
+        symlinkSync(join(breezeDir, 'bin'), join(scratch, 'bin'));
+        const file = cache === undefined ? undefined : join(cache.dir, `difftest-${difftestKey(copy, liveFiles, cache.codeProofCommit, toolchain)}.json`);
+        if (file !== undefined && recall(file)?.['agreed'] === true) {
+          return { kind: 'agreed', cached: true };
+        }
+        const env = { BREEZE: breezeDir, LEADLINE_REPO: projectRoot };
+        const outcome = difftestOutcome(await run('bash', [join(copy, DIFFTEST)], { cwd: join(copy, 'difftest'), timeoutMs: 20 * 60_000, env }));
+        if (file !== undefined && outcome.kind === 'agreed') {
+          remember(file, { agreed: true });
+        }
+        return outcome;
+      } finally {
+        rmSync(scratch, { recursive: true, force: true });
+      }
+    },
+  };
 }

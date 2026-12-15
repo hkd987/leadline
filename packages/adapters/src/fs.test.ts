@@ -48,6 +48,16 @@ describe('nodeFileSystem', () => {
     expect(listFiles(join(root, 'dest'))).toEqual(['REPORT.md', 'sub/a.lean']);
   });
 
+  it('refuses a destination that is the source, inside it, or around it, and leaves both alone', async () => {
+    const root = tree({ 'ev/a/REPORT.md': 'r', 'ev/a/sub/x.md': 'x' });
+    const fs = nodeFileSystem(root);
+    expect(await fs.replaceDir('ev/a', 'ev/a', () => true)).toEqual({ ok: false, error: { path: 'ev/a', message: 'overlaps ev/a, which it would replace' } });
+    expect((await fs.replaceDir('ev/a', 'ev/a/sub', () => true)).ok).toBe(false);
+    expect((await fs.replaceDir('ev/a/sub', 'ev', () => true)).ok).toBe(false);
+    expect(listFiles(join(root, 'ev'))).toEqual(['a/REPORT.md', 'a/sub/x.md']);
+    expect((await fs.replaceDir('ev/a/sub', 'ev/ab', () => true)).ok).toBe(true);
+  });
+
   it('refuses to copy from a file or a missing folder', async () => {
     const fs = nodeFileSystem(tree({ 'f.txt': '' }));
     expect(await fs.replaceDir('f.txt', 'dest', () => true)).toEqual({ ok: false, error: { path: 'f.txt', message: 'not a directory' } });

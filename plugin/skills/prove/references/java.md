@@ -26,8 +26,9 @@ types are written as in the source, without spaces.
 ## Native comparison and replay
 
 - **Difftests.** Write `difftest/Driver.java` with a `main` that calls the unchanged source and prints
-  one result per input. Compile it against the project's classes (`javac -cp <build output>`), or with
-  the source file itself for a dependency-free domain class.
+  one result per input. Compile it with the run's copy of the source for a dependency-free domain
+  class (`leadline verify` swaps in the live file), or against the project's classes under
+  `$LEADLINE_REPO` (`javac -cp <build output>`).
 - **Replay.** Breeze's replay tool does not run Java. Write `Replay.java` in the run folder, with a
   `main` that calls the original method with the witness and exits `42` when the rule is broken and
   `0` when it holds (`System.exit`). `leadline verify` compiles every `.java` file in the evidence folder

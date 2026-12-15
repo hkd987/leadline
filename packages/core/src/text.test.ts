@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { isRuleId, normalizeRuleText, parseAssumes, slugify } from './text.ts';
+import { isRuleId, normalizeRuleText, parseAssumes, slugify, unquotedRuleLines } from './text.ts';
 
 describe('normalizeRuleText', () => {
   it('collapses whitespace and trims', () => {
@@ -63,5 +63,24 @@ describe('parseAssumes', () => {
 
   it('returns nothing for an empty description', () => {
     expect(parseAssumes('')).toEqual([]);
+  });
+});
+
+describe('unquotedRuleLines', () => {
+  const rule = { text: 'Fee never exceeds the cap', assumes: ['balance is zero or greater', 'the cap is positive'] };
+
+  it('finds nothing missing when the text quotes the rule as Gherkin, a quote or a list', () => {
+    expect(unquotedRuleLines('```gherkin\nRule: Fee never exceeds the cap\n  Assumes: balance is zero or greater\n  Assumes: the cap is positive\n```', rule)).toEqual([]);
+    expect(unquotedRuleLines('> rule:  Fee never   exceeds the cap\r\n> ASSUMES: balance is zero or greater\n- Assumes: the cap is positive', rule)).toEqual([]);
+  });
+
+  it('lists each line the text does not quote word for word', () => {
+    expect(unquotedRuleLines('Rule: Fee never exceeds the cap\nAssumes: balance is zero', rule)).toEqual([
+      'Assumes: balance is zero or greater',
+      'Assumes: the cap is positive',
+    ]);
+    expect(unquotedRuleLines('The fee is capped. Fee never exceeds the cap.', { text: 'Fee never exceeds the cap', assumes: [] })).toEqual([
+      'Rule: Fee never exceeds the cap',
+    ]);
   });
 });

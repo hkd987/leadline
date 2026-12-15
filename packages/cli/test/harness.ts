@@ -1,12 +1,12 @@
 // A temp project on disk, the real adapters, and fakes for Lean, replays, git and the clock.
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { onTestFinished } from 'vitest';
 import type { Result } from '@leadline/core';
 import { ok } from '@leadline/core';
-import type { CheckCache, CheckOutcome, ReplayOutcome } from '@leadline/ports';
+import type { CheckCache, CheckOutcome, DifftestOutcome, ReplayOutcome } from '@leadline/ports';
 import { CODE_PROOF_COMMIT } from '../src/commands.ts';
 import type { Deps } from '../src/deps.ts';
 import { main } from '../src/main.ts';
@@ -24,6 +24,10 @@ export interface Fakes {
   head?: (dir: string) => string | undefined;
   checked: string[];
   replayed: string[];
+  /** Overrides the differential test; by default it agrees. */
+  difftest?: DifftestOutcome;
+  /** Each differential test run: the evidence folder and the live files, relative to the project. */
+  difftested: { dir: string; live: string[] }[];
   /** The cache each checker was made with. */
   caches: (CheckCache | undefined)[];
   /** The most checks that ran at once. */
@@ -37,7 +41,11 @@ export interface Harness {
   deps: Deps;
   write(path: string, text: string): void;
   read(path: string): string;
-  /** Copies a recorded code-proof run into `.code-proof/breeze/<name>`. */
+  /**
+   * Copies a recorded code-proof run into `.code-proof/breeze/<name>`, as a run of the current code
+   * would be: its copies of the source are the live files in `src/app/domain/`, and its INPUT.md
+   * quotes the feature files' rules.
+   */
   copyRun(fixture: string, name: string): string;
   run(...argv: string[]): Promise<{ code: number; out: string; err: string }>;
   /** A code-proof checkout with a Breeze checker, as `findBreeze` expects. */
@@ -54,7 +62,7 @@ export function harness(env: Readonly<Record<string, string | undefined>> = {}):
   onTestFinished(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const fakes: Fakes = { checked: [], replayed: [], caches: [], maxRunning: 0 };
+  const fakes: Fakes = { checked: [], replayed: [], difftested: [], caches: [], maxRunning: 0 };
   let running = 0;
   const out: string[] = [];
   const errs: string[] = [];
@@ -80,6 +88,12 @@ export function harness(env: Readonly<Record<string, string | undefined>> = {}):
         },
       };
     },
+    difftester: () => ({
+      run(dir, _root, live) {
+        fakes.difftested.push({ dir: dir.slice(root.length + 1), live: live.map((f) => f.slice(root.length + 1)) });
+        return Promise.resolve(fakes.difftest ?? { kind: 'agreed' });
+      },
+    }),
     replayer: () => ({
       replay(dir) {
         fakes.replayed.push(dir.slice(root.length + 1));
@@ -100,6 +114,16 @@ export function harness(env: Readonly<Record<string, string | undefined>> = {}):
     copyRun(fixture, name) {
       const to = `.code-proof/breeze/${name}`;
       cpSync(join(BREEZE_FIXTURES, fixture), join(root, to), { recursive: true });
+      for (const file of readdirSync(join(root, to))) {
+        const live = join(root, 'src/app/domain', file);
+        if (existsSync(live)) {
+          cpSync(live, join(root, to, file));
+        }
+      }
+      const features = join(root, 'features/helpers.feature');
+      if (existsSync(features)) {
+        appendFileSync(join(root, to, 'INPUT.md'), `\n## The rule\n\n\`\`\`gherkin\n${readFileSync(features, 'utf8')}\`\`\`\n`);
+      }
       return to;
     },
     async run(...argv) {

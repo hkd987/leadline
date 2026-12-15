@@ -12,5 +12,6 @@ describe('systemDeps', () => {
     expect((await deps.git(dir).changedFiles('-x')).ok).toBe(false);
     expect(await deps.checker(dir).check(join(dir, 'Verify.lean'))).toMatchObject({ kind: 'unavailable' });
     expect(await deps.replayer(dir).replay(dir, dir)).toMatchObject({ kind: 'not-run' });
+    expect(await deps.difftester(dir).run(dir, dir, [])).toEqual({ kind: 'none' });
   });
 });

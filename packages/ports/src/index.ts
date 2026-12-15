@@ -86,6 +86,8 @@ export interface BreezeRun {
   /** Files of the run to keep as evidence, relative to the run folder. */
   readonly evidenceFiles: readonly string[];
   readonly witness?: string;
+  /** INPUT.md, verbatim: the function, its source and the rule as the run quoted them. */
+  readonly input: string;
 }
 
 export interface BreezeReader {
@@ -116,6 +118,24 @@ export interface CheckCache {
 /** Re-checks one Verify.lean with code-proof's checker (Lean compile plus audit). */
 export interface ProofChecker {
   check(verifyFile: string): Promise<CheckOutcome>;
+}
+
+/** What an evidence folder's differential test (`difftest/run.sh`) said about the live code. */
+export type DifftestOutcome =
+  /** Every input agreed; `cached` when an earlier agreement on this machine was remembered. */
+  | { readonly kind: 'agreed'; readonly cached?: boolean }
+  | { readonly kind: 'disagreed'; readonly detail: string }
+  /** Some input failed to run, or the test itself broke: no agreement was shown. */
+  | { readonly kind: 'failed'; readonly reason: string }
+  /** The test says it cannot run on this machine, such as a missing sanitizer. */
+  | { readonly kind: 'not-checkable'; readonly reason: string }
+  /** The evidence has no differential test. */
+  | { readonly kind: 'none' };
+
+/** Re-runs a differential test, comparing the Lean model with the live code on the run's inputs. */
+export interface DifftestRunner {
+  /** `liveFiles` (absolute) take the place of the run's copies of the same name. */
+  run(evidenceDir: string, projectRoot: string, liveFiles: readonly string[]): Promise<DifftestOutcome>;
 }
 
 export type ReplayOutcome =

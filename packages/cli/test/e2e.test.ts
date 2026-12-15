@@ -3,7 +3,7 @@
 // file system, git, tree-sitter and child processes; Lean and code-proof's checker are stand-ins
 // on disk, so the test needs Node, git, sh and python3 but no Lean.
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -127,16 +127,46 @@ function project(): Project {
   };
 }
 
-/** A finished Breeze run, as code-proof leaves it, for `calculateFee`. */
-function writeRun(p: Project, folder: string): void {
-  p.write(`${folder}/INPUT.md`, '# Input\n\n`calculateFee` in `src/domain/fees.ts`.\n');
+/** The model's answers on a few inputs, as a Breeze run's differential test holds them: balance, cap, fee. */
+const CASES = ['0 1000 0', '-5 1000 0', '399 1000 0', '400000 1000 1000', '10000000 1000 1000', '800 0 0'].join('\n');
+
+/** A stand-in for Breeze's differential test: the run's copy of the code against the model's answers. */
+const DRIVER = `import { readFileSync } from 'node:fs';
+const { calculateFee } = await import('../fees.ts');
+let agreed = 0;
+let disagreed = 0;
+for (const line of readFileSync('cases.txt', 'utf8').trim().split('\\n')) {
+  const [balance, cap, fee] = line.split(' ').map(Number);
+  if (calculateFee(balance, cap) === fee) agreed += 1; else disagreed += 1;
+}
+console.log(\`difftest calculateFee: \${agreed} agreed, \${disagreed} disagreed\`);
+process.exit(disagreed === 0 ? 0 : 1);
+`;
+
+/** A finished Breeze run, as code-proof leaves it, for `calculateFee` as `source` has it. */
+function writeRun(p: Project, folder: string, source: string): void {
+  p.write(`${folder}/INPUT.md`, [
+    '# Input',
+    '',
+    '`calculateFee` in `src/domain/fees.ts`.',
+    '',
+    '```gherkin',
+    'Rule: The fee is never negative and never exceeds the cap',
+    '  Assumes: capCents is zero or greater',
+    '```',
+    '',
+  ].join('\n'));
+  p.write(`${folder}/fees.ts`, source);
   p.write(`${folder}/LEDGER.md`, `# Ledger\n\nfrozen: ${'a'.repeat(64)}\n`);
   p.write(`${folder}/Verify.lean`, 'theorem calculateFee_ok : True := trivial\n');
   p.write(`${folder}/REPORT.md`, '# calculateFee — breeze lane: no bug found in the encoding\n\nThe fee stays within 0 and the cap.\n');
+  p.write(`${folder}/difftest/run.sh`, '#!/usr/bin/env bash\nexec node driver.mjs\n');
+  p.write(`${folder}/difftest/driver.mjs`, DRIVER);
+  p.write(`${folder}/difftest/cases.txt`, `${CASES}\n`);
 }
 
 describe('leadline end to end', () => {
-  it('takes a project from init to a proved rule, then catches a change that makes the proof stale', { timeout: 120_000 }, () => {
+  it('takes a project from init to a proved rule, then catches a change that breaks the rule', { timeout: 120_000 }, () => {
     const p = project();
     try {
       p.write('src/domain/fees.ts', FEES);
@@ -163,7 +193,7 @@ describe('leadline end to end', () => {
 
       // record refuses a code-proof checkout at another commit than the pin, then copies the run into
       // the manifest with the current hashes once the pin names the checkout's commit.
-      writeRun(p, run);
+      writeRun(p, run, FEES);
       const refused = p.leadline('record', run);
       expect(refused.code).toBe(2);
       expect(refused.err).toContain(`is at commit ${p.codeProofCommit.slice(0, 12)}, but leadline.json pins ${CODE_PROOF_COMMIT.slice(0, 12)}.`);
@@ -179,9 +209,11 @@ describe('leadline end to end', () => {
         leanToolchain: 'leanprover/lean4:v4.35.0',
       });
 
-      // verify re-checks the proof through the checker; advisory mode only warns about the missing rule.
+      // verify re-checks the proof through the checker and runs the differential test on the live
+      // code; advisory mode only warns about the missing rule.
       let verify = p.leadline('verify');
       expect(verify).toMatchObject({ code: 0, err: '' });
+      expect(verify.out).not.toContain('differential test');
       expect(verify.out).toContain('2 rules: 1 proved, 1 missing. Verdict: warn.');
       expect(verify.out).toContain('Re-checked 1 of 1 fresh entries.');
 
@@ -202,14 +234,35 @@ describe('leadline end to end', () => {
       expect(verify.out).toContain('audit: sorry');
       p.git('checkout', '-q', '--', evidence);
 
-      // Changing the function makes its proof stale: a warning in advisory mode, a failure in enforced mode.
-      p.write('src/domain/fees.ts', FEES.replace('fee > capCents', 'fee >= capCents'));
-      verify = p.leadline('verify', '--no-recheck');
-      expect(verify.code).toBe(0);
-      expect(verify.out).toContain('2 rules: 1 stale, 1 missing. Verdict: warn.');
+      // The review's case: a change that breaks the rule. The proof goes stale, which enforced mode fails.
       p.write('leadline.json', p.read('leadline.json').replace('"advisory"', '"enforced"'));
+      const broken = FEES.replace('return fee > capCents ? capCents : fee;', 'return fee;');
+      p.write('src/domain/fees.ts', broken);
       verify = p.leadline('verify', '--no-recheck');
       expect(verify.code).toBe(1);
+      expect(verify.out).toContain('2 rules: 1 stale, 1 missing. Verdict: fail.');
+
+      // Recording the old evidence again is refused, in place or as a copy: it encoded other code.
+      const inPlace = p.leadline('record', evidence);
+      expect(inPlace.code).toBe(2);
+      expect(inPlace.err).toContain('is recorded evidence, not a Breeze run.');
+      const old = '.code-proof/breeze/old-evidence';
+      cpSync(join(p.root, evidence), join(p.root, old), { recursive: true });
+      const copied = p.leadline('record', old, '--rule', 'calculateFee#fee-never-negative-never-exceeds-cap');
+      expect(copied.code).toBe(1);
+      expect(copied.err).toContain('Not recorded: the run is not about calculateFee#fee-never-negative-never-exceeds-cap as it is now:');
+      expect(copied.err).toContain('its copy of fees.ts differs from src/domain/fees.ts');
+      verify = p.leadline('verify', '--no-recheck');
+      expect(verify.code).toBe(1);
+      expect(verify.out).toContain('1 stale');
+
+      // Swapping the live code into the old run gets it recorded, but verify runs the differential test
+      // on the live code, which no longer gives the model's answers.
+      p.write(`${old}/fees.ts`, broken);
+      expect(p.leadline('record', old, '--rule', 'calculateFee#fee-never-negative-never-exceeds-cap').code).toBe(0);
+      verify = p.leadline('verify');
+      expect(verify.code).toBe(1);
+      expect(verify.out).toContain('the differential test disagrees with the live code: difftest calculateFee: 4 agreed, 2 disagreed');
       expect(verify.out).toContain('Verdict: fail.');
       expect(p.leadline('status').code).toBe(0);
     } finally {

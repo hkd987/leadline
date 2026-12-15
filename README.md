@@ -90,7 +90,9 @@ Leadline reports a proved rule as "rule proved on model (Breeze)", never as "ver
 
 On a pull request the action compares hashes for every rule and re-checks with Lean only the evidence
 the pull request changed, or all of it when the pull request moves the pinned code-proof commit; it
-installs Lean only then. Set `recheck: all` on a schedule to re-check everything. On your own machine,
+installs Lean only then. Each re-check also runs the evidence's differential test again on the live
+code, so a proof recorded from a run of other code fails; `record` already refuses a run whose copy of
+the source differs from the live file. Set `recheck: all` on a schedule to re-check everything. On your own machine,
 `verify` runs several checks at once and skips a proof that already passed there with the same files,
 code-proof commit and Lean; the action passes `--no-cache`, so CI always runs Lean. What fails depends on `policy.mode` in `leadline.json`:
 

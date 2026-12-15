@@ -1,11 +1,11 @@
 import type { Counterexample, Entry, Rule } from '@leadline/core';
-import { ENTRY_FILE, ENTRY_SCHEMA_VERSION, encodeEntry, evidencePath, parseRunName, ruleKey, symbolDir } from '@leadline/core';
+import { ENTRY_FILE, ENTRY_SCHEMA_VERSION, EVIDENCE_DIR, encodeEntry, evidencePath, parseRunName, ruleKey, symbolDir, unquotedRuleLines } from '@leadline/core';
 import type { BreezeRun } from '@leadline/ports';
 import type { Invocation } from '../args.ts';
 import type { ExitCode } from '../commands.ts';
 import { EXIT } from '../commands.ts';
 import type { Deps } from '../deps.ts';
-import type { Analysis, Project } from '../project.ts';
+import type { Analysis, Project, Resolved } from '../project.ts';
 import { PIN_FIX, locateCodeProof, open, pinMismatch } from '../project.ts';
 import { STATE_TEXT, formatProblem, json, plural } from '../report.ts';
 
@@ -46,6 +46,37 @@ async function readOptions(inv: Invocation, project: Project): Promise<Options |
   return { duration, regressionTest };
 }
 
+const fileName = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
+
+/**
+ * Why the run is not about the rule and its function as they are now: Breeze copies the source it
+ * encodes into the run folder, and the run quotes the rule in INPUT.md. A copy that differs from every
+ * live file of its name, or a rule line INPUT.md does not quote, means the proof is about other code
+ * or other wording, and recording it would stamp it with the current hashes.
+ */
+async function provenance(deps: Deps, project: Project, run: BreezeRun, resolved: Resolved): Promise<readonly string[]> {
+  const problems: string[] = [];
+  const copies = new Set(run.evidenceFiles.filter((f) => !f.includes('/')));
+  const text = async (fs: Project['fs'], path: string): Promise<string | undefined> => {
+    const read = await fs.readText(path);
+    return read.ok ? read.value.replace(/\r\n/gu, '\n') : undefined;
+  };
+  if (!copies.has(fileName(resolved.primary.file))) {
+    problems.push(`it holds no copy of ${resolved.primary.file}, so nothing shows which code it encoded`);
+  }
+  const runFs = deps.fileSystem(run.dir);
+  for (const name of [...copies].filter((c) => resolved.files.some((f) => fileName(f) === c))) {
+    const live = resolved.files.filter((f) => fileName(f) === name);
+    const copy = await text(runFs, name);
+    const same = await Promise.all(live.map(async (f) => copy !== undefined && (await text(project.fs, f)) === copy));
+    if (!same.includes(true)) {
+      problems.push(`its copy of ${name} differs from ${live.join(' and ')}`);
+    }
+  }
+  problems.push(...unquotedRuleLines(run.input, resolved.rule).map((line) => `INPUT.md does not quote "${line}"`));
+  return problems;
+}
+
 function counterexample(run: BreezeRun, regressionTest: string | undefined): Counterexample {
   return { inputs: run.witness ?? 'see REPORT.md', ...(regressionTest === undefined ? {} : { regressionTest }) };
 }
@@ -74,6 +105,10 @@ export async function record(inv: Invocation, deps: Deps): Promise<ExitCode> {
     return EXIT.usage;
   }
   const absoluteRun = deps.fileSystem(deps.cwd).absolute(runDir);
+  if (`${absoluteRun}/`.startsWith(`${project.fs.absolute(EVIDENCE_DIR)}/`)) {
+    deps.output.err(`Not recorded: ${runDir} is recorded evidence, not a Breeze run. Evidence comes only from a run of the rule on the current code: prove it again.`);
+    return EXIT.usage;
+  }
   const run = await deps.breeze.read(absoluteRun);
   if (!run.ok) {
     deps.output.err([`Not recorded: ${runDir} is not a complete Breeze run.`, ...run.error.map((p) => `  - ${p}`)].join('\n'));
@@ -95,6 +130,13 @@ export async function record(inv: Invocation, deps: Deps): Promise<ExitCode> {
   const expected = bareName(resolved.primary.qualifiedPath.join('.'));
   if (bareName(run.value.entryFunction) !== expected) {
     deps.output.err(`Not recorded: the run proves ${run.value.entryFunction}, but ${key} is about ${expected}.`);
+    return EXIT.fail;
+  }
+  const stale = await provenance(deps, project, run.value, resolved);
+  if (stale.length > 0) {
+    deps.output.err(
+      [`Not recorded: the run is not about ${key} as it is now:`, ...stale.map((p) => `  - ${p}`), 'Prove the rule again on the current code and rule text.'].join('\n'),
+    );
     return EXIT.fail;
   }
   if (options.regressionTest !== undefined && run.value.result !== 'refuted') {

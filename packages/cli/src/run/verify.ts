@@ -1,6 +1,6 @@
 import type { Entry, Recheck } from '@leadline/core';
 import { FAIL, assess, evaluatePolicy, ruleKey, summarize, verdictFor, verdictName } from '@leadline/core';
-import type { ProofChecker, ReplayRunner } from '@leadline/ports';
+import type { DifftestRunner, ProofChecker, ReplayRunner } from '@leadline/ports';
 import type { Invocation } from '../args.ts';
 import type { ExitCode } from '../commands.ts';
 import { EXIT } from '../commands.ts';
@@ -16,8 +16,23 @@ interface Checked {
   readonly cached: boolean;
 }
 
-/** Re-checks one entry: every Verify*.lean must pass code-proof's checker with the recorded verdict and theorem. */
-async function recheckEntry(entry: Entry, project: Project, checker: ProofChecker, replayer: ReplayRunner): Promise<Checked | string> {
+interface Tools {
+  readonly checker: ProofChecker;
+  readonly replayer: ReplayRunner;
+  readonly difftester: DifftestRunner;
+}
+
+/** A fresh entry to re-check, with the files its source hash covers. */
+interface Target {
+  readonly entry: Entry;
+  readonly files: readonly string[];
+}
+
+/**
+ * Re-checks one entry: every Verify*.lean must pass code-proof's checker with the recorded verdict and
+ * theorem, the differential test must still agree with the live code, and a counterexample must replay.
+ */
+async function recheckEntry({ entry, files: liveFiles }: Target, project: Project, { checker, replayer, difftester }: Tools): Promise<Checked | string> {
   const files = await project.fs.glob([`${entry.evidencePath}/Verify*.lean`]);
   const expected = entry.result === 'refuted' ? 'refutation' : 'proof';
   const failures: string[] = [];
@@ -43,6 +58,17 @@ async function recheckEntry(entry: Entry, project: Project, checker: ProofChecke
     failures.push(`the checked files prove ${theorems.join(', ')}, but the entry names ${entry.theorem ?? 'no theorem'}`);
   }
   const notes: string[] = [];
+  const difftest = await difftester.run(project.fs.absolute(entry.evidencePath), project.root, liveFiles.map((f) => project.fs.absolute(f)));
+  if (difftest.kind === 'disagreed') {
+    failures.push(`the differential test disagrees with the live code: ${difftest.detail}`);
+  } else if (difftest.kind === 'failed') {
+    failures.push(`the differential test did not run to the end: ${difftest.reason}`);
+  } else if (difftest.kind === 'not-checkable') {
+    notes.push(`differential test not checkable here: ${difftest.reason}`);
+  } else if (difftest.kind === 'none' && entry.result === 'proved') {
+    notes.push('no differential test in the evidence: nothing compares the model with the live code');
+  }
+  cached &&= difftest.kind === 'none' || (difftest.kind === 'agreed' && difftest.cached === true);
   if (entry.result === 'refuted') {
     const replay = await replayer.replay(project.fs.absolute(entry.evidencePath), project.root);
     if (replay.kind === 'reproduced') {
@@ -85,7 +111,10 @@ export async function verify(inv: Invocation, deps: Deps): Promise<ExitCode> {
   const { project, analysis } = opened;
   const current = currentHashes(analysis);
   const before = assess({ rules: analysis.rules, current, entries: analysis.entries, rechecks: new Map() });
-  let targets = before.flatMap((a) => (a.entry !== undefined && (a.state === 'proved' || a.state === 'refuted') ? [a.entry] : []));
+  let targets = before.flatMap((a): Target[] => {
+    const resolved = analysis.resolved.get(a.key);
+    return a.entry !== undefined && resolved !== undefined && (a.state === 'proved' || a.state === 'refuted') ? [{ entry: a.entry, files: resolved.files }] : [];
+  });
   const fresh = targets.length;
   const since = inv.flags.get('changed-since');
   if (since !== undefined) {
@@ -94,7 +123,7 @@ export async function verify(inv: Invocation, deps: Deps): Promise<ExitCode> {
       deps.output.err(changed.error);
       return EXIT.usage;
     }
-    targets = targets.filter((e) => changed.value.some((f) => f.startsWith(`${e.evidencePath}/`)));
+    targets = targets.filter((t) => changed.value.some((f) => f.startsWith(`${t.entry.evidencePath}/`)));
   }
   const skip = inv.flags.has('no-recheck');
   const jobsFlag = inv.flags.get('jobs');
@@ -122,9 +151,8 @@ export async function verify(inv: Invocation, deps: Deps): Promise<ExitCode> {
     // Passes are remembered only for a copy whose commit is known: the commit is part of their key.
     const dir = cacheDir(deps);
     const cache = inv.flags.has('no-cache') || found.commit === undefined || dir === undefined ? undefined : { dir, codeProofCommit: found.commit };
-    const checker = deps.checker(found.breeze, cache);
-    const replayer = deps.replayer(found.breeze);
-    const checked = await inParallel(targets, jobs, async (entry) => ({ entry, result: await recheckEntry(entry, project, checker, replayer) }));
+    const tools: Tools = { checker: deps.checker(found.breeze, cache), replayer: deps.replayer(found.breeze), difftester: deps.difftester(found.breeze, cache) };
+    const checked = await inParallel(targets, jobs, async (target) => ({ entry: target.entry, result: await recheckEntry(target, project, tools) }));
     for (const { entry, result } of checked) {
       if (typeof result === 'string') {
         deps.output.err(`Cannot re-check ${entry.evidencePath}: ${result}. Install Lean with elan, or run with --no-recheck to compare hashes only.`);

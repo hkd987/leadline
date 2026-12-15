@@ -52,3 +52,22 @@ export function parseAssumes(description: string): readonly string[] {
     .map((line) => normalizeRuleText(line.replace(ASSUMES, '')))
     .filter((line) => line.length > 0);
 }
+
+const QUOTED_LINE = /^(?:[>*-]\s*)*(?:(rule)|assumes):\s*/iu;
+
+/**
+ * The rule's `Rule:` and `Assumes:` lines, as they read now, that `text` does not quote. A line is
+ * quoted when some line of `text`, normalized and without a leading `>`, `-` or `*`, is the same
+ * line with its `Rule:` or `Assumes:` prefix. A run whose INPUT.md misses one was made for other
+ * wording, or never quoted the rule.
+ */
+export function unquotedRuleLines(text: string, rule: { readonly text: string; readonly assumes: readonly string[] }): readonly string[] {
+  const quoted = new Set(
+    text.split(/\r?\n/u).flatMap((raw) => {
+      const line = normalizeRuleText(raw);
+      const prefix = QUOTED_LINE.exec(line);
+      return prefix === null ? [] : [`${prefix[1] === undefined ? 'Assumes' : 'Rule'}: ${line.slice(prefix[0].length)}`];
+    }),
+  );
+  return [`Rule: ${rule.text}`, ...rule.assumes.map((a) => `Assumes: ${a}`)].filter((line) => !quoted.has(line));
+}

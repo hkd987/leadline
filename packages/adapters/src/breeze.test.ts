@@ -1,11 +1,12 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { RunOptions, RunResult, Runner } from './process.ts';
 import {
-  breezeChecker, findBreeze, breezeReader, breezeReplay, breezeToolchain, checkOutcome, isEvidenceFile, ledgerOf, readWitness, recheckKey, resultOf,
+  breezeChecker, breezeDifftest, difftestOutcome, findBreeze, breezeReader, breezeReplay, breezeToolchain, checkOutcome, isEvidenceFile, ledgerOf, readWitness,
+  recheckKey, resultOf,
 } from './breeze.ts';
 
 const fixtures = fileURLToPath(new URL('../test/fixtures/breeze/', import.meta.url));
@@ -36,6 +37,7 @@ describe('breezeReader on recorded runs (contract)', () => {
         theorem: 'max3_ok',
         semantics: ['wp'],
         frozenHash: '818913cbf9d840d653959bb988297ed00edac71714322784c54553033b2420dc',
+        input: readFileSync(join(fixtures, 'max3-python', 'INPUT.md'), 'utf8'),
         evidenceFiles: [
           'INPUT.md', 'LEDGER.md', 'REPORT.md', 'Verify.lean', 'difftest/Run.lean', 'difftest/cases.txt', 'difftest/driver.py', 'difftest/run.sh',
           'max3.py',
@@ -108,7 +110,7 @@ describe('breezeReader on broken runs', () => {
     });
     expect(await breezeReader.read(dir)).toEqual({
       ok: true,
-      value: { dir, name: basename(dir), entryFunction: 'calc', outcome: 'inconclusive', result: 'inconclusive', semantics: [], evidenceFiles: ['INPUT.md', 'REPORT.md', 'fee.ts'] },
+      value: { dir, name: basename(dir), entryFunction: 'calc', outcome: 'inconclusive', result: 'inconclusive', semantics: [], evidenceFiles: ['INPUT.md', 'REPORT.md', 'fee.ts'], input: 'x' },
     });
   });
 
@@ -322,6 +324,78 @@ describe('the pass cache', () => {
     const unwritable = breezeChecker(breeze, pass, { dir: join(blocked, 'rechecks'), codeProofCommit: 'c1' });
     expect(await unwritable.check(file)).toEqual({ kind: 'passed', theorem: 'f_ok', verdict: 'proof' });
     expect(await unwritable.check(file)).toEqual({ kind: 'passed', theorem: 'f_ok', verdict: 'proof' });
+  });
+});
+
+describe('breezeDifftest', () => {
+  /** An evidence folder with a copy of `fee.py` and a difftest that passes only on code saying `good`. */
+  function evidence(copy = 'good'): { dir: string; live: string; root: string } {
+    const root = mkdtempSync(join(tmpdir(), 'leadline-difftest-test-'));
+    const dir = join(root, '.leadline', 'evidence', 'fee', 'rule');
+    mkdirSync(join(dir, 'difftest'), { recursive: true });
+    writeFileSync(join(dir, 'fee.py'), `${copy}\n`);
+    writeFileSync(
+      join(dir, 'difftest', 'run.sh'),
+      [
+        'here=$(cd "$(dirname "$0")" && pwd)',
+        // Breeze's own examples reach lean/ and bin/ three folders up; Leadline's use $BREEZE.
+        'test -d "$here/../../../lean" && test "$BREEZE/lean" -ef "$here/../../../lean" || { echo "no lean"; exit 2; }',
+        'test -n "$LEADLINE_REPO" || exit 2',
+        'grep -q good "$here/../fee.py" && { echo "difftest fee: 3 agreed"; exit 0; }',
+        'echo "difftest fee: 1 agreed, 2 disagreed"; exit 1',
+      ].join('\n'),
+    );
+    const live = join(root, 'src', 'fee.py');
+    mkdirSync(dirname(live), { recursive: true });
+    writeFileSync(live, 'good\n');
+    return { dir, live, root };
+  }
+
+  it('maps run.sh exit codes', () => {
+    const out = (code: number, stdout: string): RunResult => exited(code, stdout);
+    expect(difftestOutcome(out(0, 'difftest f: 3 agreed\n'))).toEqual({ kind: 'agreed' });
+    expect(difftestOutcome(out(1, '  disagree [1]\ndifftest f: 2 agreed, 1 disagreed\n'))).toEqual({ kind: 'disagreed', detail: 'difftest f: 2 agreed, 1 disagreed' });
+    expect(difftestOutcome(exited(1, 'difftest f: 2 agreed, 1 disagreed\n', '  disagree [1]] native,1 lean,2\n'))).toEqual({
+      kind: 'disagreed',
+      detail: 'difftest f: 2 agreed, 1 disagreed',
+    });
+    expect(difftestOutcome(out(3, 'difftest f: not checkable here (no ASan)\n'))).toEqual({ kind: 'not-checkable', reason: 'difftest f: not checkable here (no ASan)' });
+    expect(difftestOutcome(exited(2, '', 'lake: not found\n'))).toEqual({ kind: 'failed', reason: 'difftest/run.sh exited 2: lake: not found' });
+    expect(difftestOutcome(exited(127))).toEqual({ kind: 'failed', reason: 'difftest/run.sh exited 127: no output' });
+    expect(difftestOutcome({ kind: 'failed', reason: 'timed out after 5 ms', stdout: '', stderr: '' })).toEqual({
+      kind: 'failed',
+      reason: 'difftest/run.sh did not finish: timed out after 5 ms',
+    });
+  });
+
+  it('runs the test against the live code, laid out as Breeze expects', async () => {
+    const breeze = codeProofCheckout();
+    const { dir, live, root } = evidence('bad');
+    expect(await breezeDifftest(breeze).run(dir, root, [live])).toEqual({ kind: 'agreed' });
+    writeFileSync(live, 'broken\n');
+    expect(await breezeDifftest(breeze).run(dir, root, [live])).toEqual({ kind: 'disagreed', detail: 'difftest fee: 1 agreed, 2 disagreed' });
+    expect(readFileSync(join(dir, 'fee.py'), 'utf8')).toBe('bad\n');
+    expect(await breezeDifftest(breeze).run(dir, root, [])).toEqual({ kind: 'disagreed', detail: 'difftest fee: 1 agreed, 2 disagreed' });
+    expect(await breezeDifftest('/nonexistent').run(join(root, 'src'), root, [live])).toEqual({ kind: 'none' });
+  });
+
+  it('remembers an agreement until the test, the live code or the code-proof commit changes', async () => {
+    const { dir, live, root } = evidence();
+    const cache = { dir: join(root, 'cache'), codeProofCommit: 'c1' };
+    const run = fakeRunner({ bash: exited(0, 'difftest fee: 3 agreed\n') });
+    const tester = breezeDifftest(codeProofCheckout(), run, cache);
+    expect(await tester.run(dir, root, [live])).toEqual({ kind: 'agreed' });
+    expect(await tester.run(dir, root, [live])).toEqual({ kind: 'agreed', cached: true });
+    writeFileSync(live, 'good, edited\n');
+    expect(await tester.run(dir, root, [live])).toEqual({ kind: 'agreed' });
+    expect(await breezeDifftest(codeProofCheckout(), run, { ...cache, codeProofCommit: 'c2' }).run(dir, root, [live])).toEqual({ kind: 'agreed' });
+    writeFileSync(join(dir, 'difftest', 'cases.txt'), '1\n');
+    expect(await tester.run(dir, root, [live, join(root, 'gone.py')])).toEqual({ kind: 'agreed' });
+    expect(run.calls).toHaveLength(4);
+    const failing = fakeRunner({ bash: exited(1, 'difftest fee: 0 agreed, 3 disagreed\n') });
+    const strict = breezeDifftest(codeProofCheckout(), failing, { ...cache, codeProofCommit: 'c3' });
+    await strict.run(dir, root, [live]);
+    expect(await strict.run(dir, root, [live])).toMatchObject({ kind: 'disagreed' });
   });
 });
 

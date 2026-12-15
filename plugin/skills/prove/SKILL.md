@@ -45,21 +45,31 @@ far as `LEDGER.md` argues the encoding matches the source.
    > Informal spec (a Leadline rule, pattern `<pattern>`): "<rule text>".
    > Caller domain, from the rule's Assumes: lines: <assumes, one per line>.
    > Tests: <the rule's scenarios>. Budget: <budgetMinutesPerRule> minutes and Breeze's 25 compiles.
+   > The rule, word for word, to quote as is in `INPUT.md`:
+   > ```gherkin
+   > Rule: <rule text>
+   >   Assumes: <one line per Assumes: line>
+   > ```
 
    Turn the rule into Breeze's `pre` and `post` with `references/patterns.md`. For TypeScript or Java
    sources, follow `references/typescript.md` or `references/java.md`: Breeze's own recipes cover
    Python, C and Rust. Write the proof so it is fast to check (`references/fast-proofs.md`): CI checks
-   it again on every pull request that changes it.
+   it again on every pull request that changes it. Write the differential test to the contract below:
+   `leadline verify` runs it again on the live code.
 3. **Record.** When the run has a `REPORT.md`, run `leadline record .code-proof/breeze/<runName>
-   --duration <seconds spent>`. `record` refuses runs that are incomplete, for another function, or
-   whose theorem does not match the outcome; fix the run rather than the check.
+   --duration <seconds spent>`. `record` refuses a run that is incomplete or for another function,
+   whose theorem does not match the outcome, whose copy of the source differs from the live file, or
+   whose `INPUT.md` does not quote the rule's `Rule:` and `Assumes:` lines word for word. It also
+   refuses a folder under `.leadline/evidence/`: evidence comes only from a run on the current code.
+   Fix the run rather than the check; if the code or the rule changed since the run, prove it again.
 4. **Act on the result.**
    - **Proved** ("no bug found in the encoding"): nothing more. Mention any `under` or `divergent`
      ledger rows to the user, because they limit what the proof says.
-   - **Refuted** ("bug confirmed"): the counterexample replayed on the real code. Either fix the code,
-     or, if the rule is wrong, tell the user and let them change the rule. Never change a rule yourself
-     to make a proof go through. Write a regression test for the witness in the project's own test
-     framework, then record again with `--regression-test <path>`.
+   - **Refuted** ("bug confirmed"): the counterexample replayed on the real code. Write a regression
+     test for the witness in the project's own test framework and record the run again with
+     `--regression-test <path>` before you change the code (`record` takes only a run of the code as it
+     is). Then either fix the code and prove the rule again on the fixed code, or, if the rule is wrong,
+     tell the user and let them change the rule. Never change a rule yourself to make a proof go through.
    - **Anything else** (bug suspected, spurious counterexample, inconclusive, budget spent): record it
      as it is. Enforced mode fails on inconclusive evidence until a reviewer adds a sign-off, so tell
      the user what blocked the proof: a missing `Assumes:` line, a construct the while language cannot
@@ -68,6 +78,22 @@ far as `LEDGER.md` argues the encoding matches the source.
    once; a proof that passed before on this machine with the same files, code-proof commit and Lean is
    not run again), then commit `.leadline/evidence/` together with the code change. `.code-proof/`
    stays out of git.
+
+## The differential test
+
+Breeze's differential test (`difftest/run.sh`) compares the model with the real function on sample
+inputs. `leadline verify` runs it again, on the live code, each time it re-checks an entry, so a proof
+recorded from a run of other code fails there. Write it so that:
+
+- It runs from a scratch copy of the evidence folder, at `<scratch>/examples/<folder>/`, with
+  `<scratch>/lean` and `<scratch>/bin` linked to Breeze's own folders (the layout of Breeze's
+  examples), the working folder `difftest/`, `BREEZE` set to Breeze's folder and `LEADLINE_REPO` to
+  the project's root.
+- It calls the live function: the run's copy of the source, which `verify` replaces with the live file
+  of the same name, or the file under `$LEADLINE_REPO` (`references/typescript.md`).
+- It exits `0` when every input agrees, `1` when some disagree, `2` when it could not run, and `3` when
+  this machine cannot check it (a missing sanitizer, say), and prints its tally last on stdout as
+  `difftest <name>: ...`. A disagreement or a test that cannot run fails `verify`; `3` is a note.
 
 ## Rules of the road
 

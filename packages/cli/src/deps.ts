@@ -1,6 +1,6 @@
 import type { Result } from '@leadline/core';
 import type {
-  BreezeReader, CheckCache, Clock, FeatureParser, FileSystem, Git, GlobMatcher, Hasher, Output, ProofChecker, ReplayRunner, SourceIndexer,
+  BreezeReader, CheckCache, Clock, DifftestRunner, FeatureParser, FileSystem, Git, GlobMatcher, Hasher, Output, ProofChecker, ReplayRunner, SourceIndexer,
 } from '@leadline/ports';
 
 /** Everything a command needs from outside, wired from the adapters in bin.ts and faked in tests. */
@@ -21,6 +21,8 @@ export interface Deps {
   readonly toolchain: (breezeDir: string) => string | undefined;
   /** The checker, remembering passes in `cache` when given. */
   readonly checker: (breezeDir: string, cache?: CheckCache) => ProofChecker;
+  /** The differential-test runner, remembering agreements in `cache` when given. */
+  readonly difftester: (breezeDir: string, cache?: CheckCache) => DifftestRunner;
   /** How many proof checks to run at once by default: the machine's CPU count. */
   readonly cpus: number;
   readonly replayer: (breezeDir: string) => ReplayRunner;

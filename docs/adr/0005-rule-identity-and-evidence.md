@@ -18,6 +18,13 @@ Date: 2026-12-15 · Status: accepted
 - The Breeze run for a rule is named `<symbol-folder>--<rule-id>`, so `leadline record` can tell which
   rule a run is for without extra flags.
 - `entry.json` rejects unknown fields, so a misspelled `signOff` fails loudly instead of being ignored.
+- Hashes are stamped when a run is recorded, so `record` checks that the run is about the code and the
+  rule as they are: Breeze's copy of the source must match the live file, and `INPUT.md` must quote
+  the `Rule:` and `Assumes:` lines word for word. It refuses a folder under `.leadline/evidence/`.
+  Otherwise recording an old run on changed code would stamp an old proof with fresh hashes.
+- `verify` runs each re-checked entry's differential test again on the live code (the run's copies of
+  the source replaced by the live files), and fails on a disagreement. This catches a run whose copy
+  was made to match after the fact.
 
 ## Consequence
 

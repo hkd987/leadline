@@ -1,6 +1,7 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { err } from '@leadline/core';
 import { CODE_PROOF_COMMIT } from '../src/commands.ts';
 import { PIN_FIX } from '../src/project.ts';
 import { pythonProject } from './harness.ts';
@@ -150,6 +151,56 @@ describe('leadline record', () => {
     expect(await h.run('record', run)).toMatchObject({ code: 2, err: `Not recorded: no code-proof copy found to confirm the pinned commit with. ${fix}` });
     expect(await h.run('record', run, '--any-code-proof')).toMatchObject({ code: 0 });
     expect(entryAt(h, MAX3_EVIDENCE)).toMatchObject({ codeProofCommit: 'unknown', leanToolchain: 'unknown' });
+  });
+
+  it('refuses a run of other code: a stale or missing copy of the source', async () => {
+    const h = await pythonProject();
+    const run = h.copyRun('max3-python', MAX3_RUN);
+    h.write('src/app/domain/max3.py', h.read('src/app/domain/max3.py').replace('a >= b', 'a > b'));
+    const stale = await h.run('record', run);
+    expect(stale).toMatchObject({ code: 1 });
+    expect(stale.err.split('\n')).toEqual([
+      'Not recorded: the run is not about max3#max3-returns-largest-input as it is now:',
+      '  - its copy of max3.py differs from src/app/domain/max3.py',
+      'Prove the rule again on the current code and rule text.',
+    ]);
+    rmSync(join(h.root, run, 'max3.py'));
+    expect((await h.run('record', run)).err).toContain('  - it holds no copy of src/app/domain/max3.py, so nothing shows which code it encoded');
+    expect(h.read('.leadline/README.md')).toBeTruthy();
+    expect(() => h.read(`${MAX3_EVIDENCE}/entry.json`)).toThrow();
+  });
+
+  it('refuses a run that does not quote the rule as it reads now', async () => {
+    const h = await pythonProject();
+    const run = h.copyRun('max3-python', MAX3_RUN);
+    h.write('features/helpers.feature', h.read('features/helpers.feature').replace('Assumes: integers only', 'Assumes: integers or floats'));
+    const r = await h.run('record', run);
+    expect(r.code).toBe(1);
+    expect(r.err).toContain('  - INPUT.md does not quote "Assumes: integers or floats"');
+    h.write('features/helpers.feature', h.read('features/helpers.feature').replace('max3 returns the largest input', 'max3 returns its largest input'));
+    expect((await h.run('record', run)).err).toContain('  - INPUT.md does not quote "Rule: max3 returns its largest input"');
+  });
+
+  it('compares a copy that cannot be read as different', async () => {
+    const h = await pythonProject();
+    const run = h.copyRun('max3-python', MAX3_RUN);
+    const real = h.deps.fileSystem;
+    h.deps = {
+      ...h.deps,
+      fileSystem: (root) => (root.endsWith(MAX3_RUN) ? { ...real(root), readText: () => Promise.resolve(err({ path: 'max3.py', message: 'unreadable' })) } : real(root)),
+    };
+    expect((await h.run('record', run)).err).toContain('  - its copy of max3.py differs from src/app/domain/max3.py');
+  });
+
+  it('refuses recorded evidence as a run, and leaves it in place', async () => {
+    const h = await pythonProject();
+    await h.run('record', h.copyRun('max3-python', MAX3_RUN));
+    const before = h.read(`${MAX3_EVIDENCE}/entry.json`);
+    expect(await h.run('record', MAX3_EVIDENCE)).toMatchObject({
+      code: 2,
+      err: `Not recorded: ${MAX3_EVIDENCE} is recorded evidence, not a Breeze run. Evidence comes only from a run of the rule on the current code: prove it again.`,
+    });
+    expect(h.read(`${MAX3_EVIDENCE}/entry.json`)).toBe(before);
   });
 
   it('exits 2 when it cannot write the evidence', async () => {
