@@ -1,6 +1,6 @@
 import { PassThrough } from 'node:stream';
 import { describe, expect, it } from 'vitest';
-import { nodeHasher, streamOutput, systemClock } from './system.ts';
+import { cpuCount, nodeHasher, streamOutput, systemClock } from './system.ts';
 
 describe('system adapters', () => {
   it('hashes UTF-8 text with sha256', () => {
@@ -9,6 +9,7 @@ describe('system adapters', () => {
   });
 
   it('reads the clock as ISO 8601 UTC', () => {
+    expect(cpuCount()).toBeGreaterThanOrEqual(1);
     expect(systemClock.now()).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u);
   });
 

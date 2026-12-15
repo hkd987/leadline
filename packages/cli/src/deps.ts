@@ -1,6 +1,6 @@
 import type { Result } from '@leadline/core';
 import type {
-  BreezeReader, Clock, FeatureParser, FileSystem, Git, GlobMatcher, Hasher, Output, ProofChecker, ReplayRunner, SourceIndexer,
+  BreezeReader, CheckCache, Clock, FeatureParser, FileSystem, Git, GlobMatcher, Hasher, Output, ProofChecker, ReplayRunner, SourceIndexer,
 } from '@leadline/ports';
 
 /** Everything a command needs from outside, wired from the adapters in bin.ts and faked in tests. */
@@ -19,6 +19,9 @@ export interface Deps {
   /** The Breeze folder inside a code-proof checkout or installed skill folder. */
   readonly findBreeze: (dir: string) => string | undefined;
   readonly toolchain: (breezeDir: string) => string | undefined;
-  readonly checker: (breezeDir: string) => ProofChecker;
+  /** The checker, remembering passes in `cache` when given. */
+  readonly checker: (breezeDir: string, cache?: CheckCache) => ProofChecker;
+  /** How many proof checks to run at once by default: the machine's CPU count. */
+  readonly cpus: number;
   readonly replayer: (breezeDir: string) => ReplayRunner;
 }

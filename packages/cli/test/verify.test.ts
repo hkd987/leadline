@@ -101,6 +101,53 @@ describe('leadline verify', () => {
     expect(await h.run('verify', '--changed-since', 'x')).toMatchObject({ code: 2, err: 'bad ref' });
   });
 
+  it('runs as many checks at once as --jobs says, by default one per CPU', async () => {
+    const h = await recorded();
+    await h.run('verify');
+    expect(h.fakes.maxRunning).toBe(2);
+    h.fakes.maxRunning = 0;
+    await h.run('verify', '--jobs', '1');
+    expect(h.fakes.maxRunning).toBe(1);
+    expect(h.fakes.checked).toEqual([`${MAX3_EVIDENCE}/Verify.lean`, `${SLOT_EVIDENCE}/Verify.lean`, `${MAX3_EVIDENCE}/Verify.lean`, `${SLOT_EVIDENCE}/Verify.lean`]);
+    for (const bad of ['0', '1.5', 'two']) {
+      expect(await h.run('verify', '--jobs', bad)).toMatchObject({ code: 2, err: `--jobs takes a whole number of at least 1; got "${bad}".` });
+    }
+  });
+
+  it('remembers passes in the user cache folder, only for a code-proof copy whose commit it knows', async () => {
+    const h = await recorded(true);
+    const cacheOf = async (...args: string[]) => {
+      h.fakes.caches.length = 0;
+      await h.run('verify', ...args);
+      return h.fakes.caches[0];
+    };
+    const home = h.deps.env;
+    expect(await cacheOf()).toEqual({ dir: `${h.root}/home/.cache/leadline/rechecks`, codeProofCommit: CODE_PROOF_COMMIT });
+    h.deps = { ...h.deps, env: { ...home, XDG_CACHE_HOME: '/xdg' } };
+    expect(await cacheOf()).toEqual({ dir: '/xdg/leadline/rechecks', codeProofCommit: CODE_PROOF_COMMIT });
+    h.deps = { ...h.deps, env: { ...home, XDG_CACHE_HOME: '' } };
+    expect((await cacheOf())?.dir).toBe(`${h.root}/home/.cache/leadline/rechecks`);
+    expect(await cacheOf('--no-cache')).toBeUndefined();
+    h.deps = { ...h.deps, env: { LEADLINE_CODE_PROOF: '.leadline/code-proof' } };
+    expect(await cacheOf()).toBeUndefined();
+    h.deps = { ...h.deps, env: home };
+    h.fakes.head = () => undefined;
+    expect(await cacheOf()).toBeUndefined();
+  });
+
+  it('says how many checks came from the cache', async () => {
+    const h = await recorded(true);
+    h.fakes.check = () => ({ kind: 'passed', theorem: 'max3_ok', verdict: 'proof', cached: true });
+    const r = await h.run('verify');
+    expect(r.code).toBe(0);
+    expect(r.out).toContain(
+      'Re-checked 1 of 1 fresh entries (1 passed before on this machine with the same files, code-proof commit and Lean; --no-cache runs them again).',
+    );
+    expect(JSON.parse((await h.run('verify', '--json')).out)).toMatchObject({ recheck: { rechecked: 1, cached: 1, fresh: 1 } });
+    h.fakes.check = () => ({ kind: 'passed', theorem: 'max3_ok', verdict: 'proof' });
+    expect(JSON.parse((await h.run('verify', '--json')).out)).toMatchObject({ recheck: { rechecked: 1, cached: 0, fresh: 1 } });
+  });
+
   it('warns when the code-proof copy it re-checks with is not at the pinned commit', async () => {
     const h = await recorded(true);
     expect((await h.run('verify')).err).toBe('');

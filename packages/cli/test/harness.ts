@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { onTestFinished } from 'vitest';
 import type { Result } from '@leadline/core';
 import { ok } from '@leadline/core';
-import type { CheckOutcome, ReplayOutcome } from '@leadline/ports';
+import type { CheckCache, CheckOutcome, ReplayOutcome } from '@leadline/ports';
 import { CODE_PROOF_COMMIT } from '../src/commands.ts';
 import type { Deps } from '../src/deps.ts';
 import { main } from '../src/main.ts';
@@ -24,6 +24,10 @@ export interface Fakes {
   head?: (dir: string) => string | undefined;
   checked: string[];
   replayed: string[];
+  /** The cache each checker was made with. */
+  caches: (CheckCache | undefined)[];
+  /** The most checks that ran at once. */
+  maxRunning: number;
 }
 
 export interface Harness {
@@ -50,23 +54,32 @@ export function harness(env: Readonly<Record<string, string | undefined>> = {}):
   onTestFinished(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const fakes: Fakes = { checked: [], replayed: [] };
+  const fakes: Fakes = { checked: [], replayed: [], caches: [], maxRunning: 0 };
+  let running = 0;
   const out: string[] = [];
   const errs: string[] = [];
   const real = systemDeps(root, { HOME: join(root, 'home'), ...env }, { out: (t) => out.push(t), err: (t) => errs.push(t) });
   const deps: Deps = {
     ...real,
     clock: { now: () => NOW },
+    cpus: 2,
     git: (dir) => ({
       changedFiles: () => Promise.resolve(fakes.changed ?? ok([])),
       head: () => Promise.resolve(fakes.head === undefined ? CODE_PROOF_COMMIT : fakes.head(dir)),
     }),
-    checker: () => ({
-      check(file) {
-        fakes.checked.push(file.slice(root.length + 1));
-        return Promise.resolve((fakes.check ?? theoremIn)(file));
-      },
-    }),
+    checker: (_dir, cache) => {
+      fakes.caches.push(cache);
+      return {
+        async check(file) {
+          fakes.checked.push(file.slice(root.length + 1));
+          running += 1;
+          fakes.maxRunning = Math.max(fakes.maxRunning, running);
+          await new Promise((resolve) => setTimeout(resolve, 1));
+          running -= 1;
+          return (fakes.check ?? theoremIn)(file);
+        },
+      };
+    },
     replayer: () => ({
       replay(dir) {
         fakes.replayed.push(dir.slice(root.length + 1));

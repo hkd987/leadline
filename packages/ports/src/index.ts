@@ -93,9 +93,25 @@ export interface BreezeReader {
 }
 
 export type CheckOutcome =
-  | { readonly kind: 'passed'; readonly theorem: string; readonly verdict: 'proof' | 'refutation' }
+  | {
+      readonly kind: 'passed';
+      readonly theorem: string;
+      readonly verdict: 'proof' | 'refutation';
+      /** True when an earlier pass on this machine was remembered instead of running the checker. */
+      readonly cached?: boolean;
+    }
   | { readonly kind: 'failed'; readonly reason: string }
   | { readonly kind: 'unavailable'; readonly reason: string };
+
+/**
+ * Where a checker remembers passed checks on this machine. A pass is remembered by everything its
+ * verdict depends on: the checked files, the code-proof commit and the Lean toolchain.
+ */
+export interface CheckCache {
+  readonly dir: string;
+  /** The commit of the code-proof copy the checker runs from. */
+  readonly codeProofCommit: string;
+}
 
 /** Re-checks one Verify.lean with code-proof's checker (Lean compile plus audit). */
 export interface ProofChecker {

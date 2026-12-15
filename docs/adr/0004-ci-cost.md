@@ -18,6 +18,8 @@ CI minutes are limited, so every workflow change is weighed against its minutes.
   separate workflow, `.github/workflows/leadline.yml`, whose `paths` filter means it does not even
   start unless `.leadline/evidence/**` or `leadline.json` changed; it then re-checks only the evidence
   that changed, or all of it when the pinned code-proof commit changed.
+- Re-checks run one per CPU core. The action passes `--no-cache`: the cache of passed checks is for
+  people's machines, and CI, where trust is decided, always runs Lean.
 - A full re-check of all evidence runs once a month, not on every push. With pinned code-proof and
   Lean, a re-check of unchanged evidence can only differ through the runner image, so monthly is
   enough.

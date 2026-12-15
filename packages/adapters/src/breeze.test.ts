@@ -4,7 +4,9 @@ import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { RunOptions, RunResult, Runner } from './process.ts';
-import { breezeChecker, findBreeze, breezeReader, breezeReplay, breezeToolchain, checkOutcome, isEvidenceFile, readWitness, resultOf } from './breeze.ts';
+import {
+  breezeChecker, findBreeze, breezeReader, breezeReplay, breezeToolchain, checkOutcome, isEvidenceFile, ledgerOf, readWitness, recheckKey, resultOf,
+} from './breeze.ts';
 
 const fixtures = fileURLToPath(new URL('../test/fixtures/breeze/', import.meta.url));
 
@@ -256,6 +258,70 @@ describe('breezeChecker', () => {
       'Lean (lake) is not ready: on stdout; install it with elan',
       'Lean (lake) is not ready: exit code 3; install it with elan',
     ]);
+  });
+});
+
+describe('the pass cache', () => {
+  /** A Verify.lean and its ledger in a fresh folder, and a cache folder beside them. */
+  function evidence(): { file: string; cache: string } {
+    const dir = mkdtempSync(join(tmpdir(), 'leadline-recheck-'));
+    writeFileSync(join(dir, 'Verify.lean'), 'theorem f_ok : True := trivial\n');
+    writeFileSync(join(dir, 'LEDGER.md'), `frozen: ${'a'.repeat(64)}\n`);
+    return { file: join(dir, 'Verify.lean'), cache: join(dir, 'cache') };
+  }
+
+  it('names the ledger the checker reads beside each Verify file', () => {
+    expect(ledgerOf('/e/Verify.lean')).toBe('/e/LEDGER.md');
+    expect(ledgerOf('/e/Verify_wp.lean')).toBe('/e/LEDGER_wp.md');
+    expect(ledgerOf('/e/Verify_sc.lean')).toBe('/e/LEDGER_sc.md');
+  });
+
+  it('keys a pass by the file, its ledger, the code-proof commit and the toolchain', () => {
+    const { file } = evidence();
+    const key = recheckKey(file, 'c1', 'v4.35.0');
+    expect(key).toMatch(/^[0-9a-f]{64}$/u);
+    expect(recheckKey(file, 'c1', 'v4.35.0')).toBe(key);
+    expect(recheckKey(file, 'c2', 'v4.35.0')).not.toBe(key);
+    expect(recheckKey(file, 'c1', 'v4.36.0')).not.toBe(key);
+    writeFileSync(ledgerOf(file), `frozen: ${'b'.repeat(64)}\n`);
+    const ledgerChanged = recheckKey(file, 'c1', 'v4.35.0');
+    expect(ledgerChanged).not.toBe(key);
+    writeFileSync(file, 'theorem f_ok : True := by trivial\n');
+    expect(recheckKey(file, 'c1', 'v4.35.0')).not.toBe(ledgerChanged);
+    expect(recheckKey('/nonexistent/Verify.lean', 'c1', 'v4.35.0')).toMatch(/^[0-9a-f]{64}$/u);
+  });
+
+  it('remembers a pass and does not run the same check again', async () => {
+    const { file, cache } = evidence();
+    const run = fakeRunner({ lake: exited(0), python3: exited(0, 'breeze-check: PASS f_ok (wp proof)\n') });
+    const checker = breezeChecker(codeProofCheckout(), run, { dir: cache, codeProofCommit: 'c1' });
+    expect(await checker.check(file)).toEqual({ kind: 'passed', theorem: 'f_ok', verdict: 'proof' });
+    expect(await checker.check(file)).toEqual({ kind: 'passed', theorem: 'f_ok', verdict: 'proof', cached: true });
+    const other = breezeChecker(codeProofCheckout(), run, { dir: cache, codeProofCommit: 'c2' });
+    expect(await other.check(file)).toEqual({ kind: 'passed', theorem: 'f_ok', verdict: 'proof' });
+    expect(run.calls.filter((c) => c.startsWith('python3'))).toHaveLength(2);
+  });
+
+  it('does not remember failures, and treats a damaged or unwritable cache as a miss', async () => {
+    const { file, cache } = evidence();
+    const failing = fakeRunner({ lake: exited(0), python3: exited(1, 'breeze-check: FAIL audit: sorry\n') });
+    const checker = breezeChecker(codeProofCheckout(), failing, { dir: cache, codeProofCommit: 'c1' });
+    await checker.check(file);
+    expect(await checker.check(file)).toEqual({ kind: 'failed', reason: 'audit: sorry' });
+    expect(failing.calls.filter((c) => c.startsWith('python3'))).toHaveLength(2);
+    const pass = fakeRunner({ lake: exited(0), python3: exited(0, 'breeze-check: PASS f_ok (wp proof)\n') });
+    const breeze = codeProofCheckout();
+    const entry = join(cache, `${recheckKey(file, 'c1', 'leanprover/lean4:v4.35.0')}.json`);
+    mkdirSync(cache, { recursive: true });
+    for (const damaged of ['not json', '{"theorem":"f_ok","verdict":"maybe"}', '{"verdict":"proof"}']) {
+      writeFileSync(entry, damaged);
+      expect(await breezeChecker(breeze, pass, { dir: cache, codeProofCommit: 'c1' }).check(file)).not.toHaveProperty('cached');
+    }
+    const blocked = join(cache, 'blocked');
+    writeFileSync(blocked, 'a file where the cache folder would be');
+    const unwritable = breezeChecker(breeze, pass, { dir: join(blocked, 'rechecks'), codeProofCommit: 'c1' });
+    expect(await unwritable.check(file)).toEqual({ kind: 'passed', theorem: 'f_ok', verdict: 'proof' });
+    expect(await unwritable.check(file)).toEqual({ kind: 'passed', theorem: 'f_ok', verdict: 'proof' });
   });
 });
 

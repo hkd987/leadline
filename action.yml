@@ -123,8 +123,8 @@ runs:
         args=(verify --config "$CONFIG")
         case "$MODE" in
           none) args+=(--no-recheck) ;;
-          changed) args+=(--changed-since "$BASE" --code-proof "$CODE_PROOF") ;;
-          all) args+=(--code-proof "$CODE_PROOF") ;;
+          changed) args+=(--changed-since "$BASE" --code-proof "$CODE_PROOF" --no-cache) ;;
+          all) args+=(--code-proof "$CODE_PROOF" --no-cache) ;;
         esac
         set +e
         node "$LEADLINE" "${args[@]}" | tee "$RUNNER_TEMP/leadline-verify.txt"

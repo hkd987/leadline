@@ -185,13 +185,17 @@ describe('leadline end to end', () => {
       expect(verify.out).toContain('2 rules: 1 proved, 1 missing. Verdict: warn.');
       expect(verify.out).toContain('Re-checked 1 of 1 fresh entries.');
 
-      // --changed-since asks git which evidence changed: none once the evidence is committed.
+      // --changed-since asks git which evidence changed: none once the evidence is committed. The pass
+      // above is remembered in HOME's cache, so the same proof is not run again unless --no-cache says so.
       p.git('add', '-A');
       p.git('commit', '-q', '-m', 'Prove calculateFee');
-      expect(p.leadline('verify', '--changed-since', 'HEAD~1').out).toContain('Re-checked 1 of 1 fresh entries; the rest are unchanged since HEAD~1.');
+      expect(p.leadline('verify', '--changed-since', 'HEAD~1').out).toContain(
+        'Re-checked 1 of 1 fresh entries (1 passed before on this machine with the same files, code-proof commit and Lean; --no-cache runs them again); the rest are unchanged since HEAD~1.',
+      );
+      expect(p.leadline('verify', '--no-cache').out).toContain('Re-checked 1 of 1 fresh entries.');
       expect(p.leadline('verify', '--changed-since', 'HEAD').out).toContain('Re-checked 0 of 1 fresh entries');
 
-      // Evidence the checker rejects fails verify, whatever the mode.
+      // Evidence the checker rejects fails verify, whatever the mode: the changed file misses the cache.
       p.write(`${evidence}/Verify.lean`, 'theorem calculateFee_ok : True := sorry\n');
       verify = p.leadline('verify');
       expect(verify.code).toBe(1);

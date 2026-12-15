@@ -67,6 +67,12 @@ export const COMMANDS: readonly CommandDef[] = [
     flags: [
       { name: 'changed-since', value: '<ref>', description: 'Re-check only evidence changed since this git ref; hashes are checked for all.' },
       { name: 'no-recheck', description: 'Check hashes only; skip Lean, the proof checker and replays. The report says so.' },
+      { name: 'jobs', value: '<n>', description: 'Proof checks to run at once (default: the number of CPU cores).' },
+      {
+        name: 'no-cache',
+        description:
+          'Run every proof check, even one that passed on this machine before with the same files, code-proof commit and Lean toolchain.',
+      },
       CODE_PROOF_FLAG,
       JSON_FLAG,
       CONFIG_FLAG,

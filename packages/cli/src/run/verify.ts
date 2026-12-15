@@ -12,6 +12,8 @@ import { SCOPE_NOTE, assessmentJson, columns, countText, detail, formatProblem, 
 interface Checked {
   readonly recheck: Recheck;
   readonly notes: readonly string[];
+  /** Every check came from the cache of passes on this machine. */
+  readonly cached: boolean;
 }
 
 /** Re-checks one entry: every Verify*.lean must pass code-proof's checker with the recorded verdict and theorem. */
@@ -20,11 +22,13 @@ async function recheckEntry(entry: Entry, project: Project, checker: ProofChecke
   const expected = entry.result === 'refuted' ? 'refutation' : 'proof';
   const failures: string[] = [];
   const theorems: string[] = [];
+  let cached = files.length > 0;
   for (const file of files) {
     const outcome = await checker.check(project.fs.absolute(file));
     if (outcome.kind === 'unavailable') {
       return outcome.reason;
     }
+    cached &&= outcome.kind === 'passed' && outcome.cached === true;
     if (outcome.kind === 'failed') {
       failures.push(`${file}: ${outcome.reason}`);
     } else if (outcome.verdict === expected) {
@@ -49,7 +53,27 @@ async function recheckEntry(entry: Entry, project: Project, checker: ProofChecke
       notes.push(`replay not run: ${replay.reason}`);
     }
   }
-  return { recheck: failures.length === 0 ? 'passed' : 'failed', notes: [...failures, ...notes] };
+  return { recheck: failures.length === 0 ? 'passed' : 'failed', notes: [...failures, ...notes], cached };
+}
+
+/** Runs `work` on every item, at most `limit` at a time, and returns the results in item order. */
+async function inParallel<T, R>(items: readonly T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = [];
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    for (let i = next++; i < items.length; i = next++) {
+      results[i] = await work(items[i] as T);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+
+/** Where passed checks are remembered: `$XDG_CACHE_HOME/leadline`, else `~/.cache/leadline`. */
+function cacheDir(deps: Deps): string | undefined {
+  const { XDG_CACHE_HOME: xdg, HOME: home } = deps.env;
+  const root = xdg !== undefined && xdg !== '' ? xdg : home === undefined ? undefined : `${home}/.cache`;
+  return root === undefined ? undefined : `${root}/leadline/rechecks`;
 }
 
 /** Checks the manifest is complete and fresh, re-checks the evidence, and applies the policy. */
@@ -73,8 +97,15 @@ export async function verify(inv: Invocation, deps: Deps): Promise<ExitCode> {
     targets = targets.filter((e) => changed.value.some((f) => f.startsWith(`${e.evidencePath}/`)));
   }
   const skip = inv.flags.has('no-recheck');
+  const jobsFlag = inv.flags.get('jobs');
+  if (jobsFlag !== undefined && !/^[1-9]\d*$/u.test(jobsFlag)) {
+    deps.output.err(`--jobs takes a whole number of at least 1; got "${jobsFlag}".`);
+    return EXIT.usage;
+  }
+  const jobs = jobsFlag === undefined ? deps.cpus : Number(jobsFlag);
   const rechecks = new Map<string, Recheck>();
   const notes = new Map<string, readonly string[]>();
+  let cachedCount = 0;
   if (!skip && targets.length > 0) {
     const copy = await locateCodeProof(deps, project, inv.flags.get('code-proof'));
     const found = copy.ok ? copy.value : undefined;
@@ -88,17 +119,21 @@ export async function verify(inv: Invocation, deps: Deps): Promise<ExitCode> {
     if (mismatch !== undefined) {
       deps.output.err(`Warning: ${mismatch} The re-check may not match CI, which uses the pinned commit. ${PIN_FIX}`);
     }
-    const checker = deps.checker(found.breeze);
+    // Passes are remembered only for a copy whose commit is known: the commit is part of their key.
+    const dir = cacheDir(deps);
+    const cache = inv.flags.has('no-cache') || found.commit === undefined || dir === undefined ? undefined : { dir, codeProofCommit: found.commit };
+    const checker = deps.checker(found.breeze, cache);
     const replayer = deps.replayer(found.breeze);
-    for (const entry of targets) {
-      const checked = await recheckEntry(entry, project, checker, replayer);
-      if (typeof checked === 'string') {
-        deps.output.err(`Cannot re-check ${entry.evidencePath}: ${checked}. Install Lean with elan, or run with --no-recheck to compare hashes only.`);
+    const checked = await inParallel(targets, jobs, async (entry) => ({ entry, result: await recheckEntry(entry, project, checker, replayer) }));
+    for (const { entry, result } of checked) {
+      if (typeof result === 'string') {
+        deps.output.err(`Cannot re-check ${entry.evidencePath}: ${result}. Install Lean with elan, or run with --no-recheck to compare hashes only.`);
         return EXIT.usage;
       }
       const key = ruleKey(entry);
-      rechecks.set(key, checked.recheck);
-      notes.set(key, checked.notes);
+      rechecks.set(key, result.recheck);
+      notes.set(key, result.notes);
+      cachedCount += result.cached ? 1 : 0;
     }
   }
   const mode = project.config.policy.mode;
@@ -110,7 +145,9 @@ export async function verify(inv: Invocation, deps: Deps): Promise<ExitCode> {
   const verdict = evaluatePolicy([...results.map((r) => r.verdict), ...(analysis.problems.some(isError) ? [FAIL] : [])]);
   const recheckText = skip
     ? 'Re-check skipped (--no-recheck): hashes were compared, but no proof was re-checked.'
-    : `Re-checked ${rechecks.size} of ${fresh} fresh entries${since === undefined ? '' : `; the rest are unchanged since ${since}`}.`;
+    : `Re-checked ${rechecks.size} of ${fresh} fresh entries${
+        cachedCount === 0 ? '' : ` (${cachedCount} passed before on this machine with the same files, code-proof commit and Lean; --no-cache runs them again)`
+      }${since === undefined ? '' : `; the rest are unchanged since ${since}`}.`;
   if (inv.flags.has('json')) {
     deps.output.out(
       json({
@@ -118,7 +155,7 @@ export async function verify(inv: Invocation, deps: Deps): Promise<ExitCode> {
         mode,
         verdict: verdictName(verdict),
         summary: summarize(results.map((r) => r.a.state)),
-        recheck: { skipped: skip, rechecked: rechecks.size, fresh, ...(since === undefined ? {} : { changedSince: since }) },
+        recheck: { skipped: skip, rechecked: rechecks.size, cached: cachedCount, fresh, ...(since === undefined ? {} : { changedSince: since }) },
         results: results.map((r) => assessmentJson(r.a, { verdict: verdictName(r.verdict), notes: r.notes })),
         problems: analysis.problems,
       }),

@@ -48,7 +48,8 @@ far as `LEDGER.md` argues the encoding matches the source.
 
    Turn the rule into Breeze's `pre` and `post` with `references/patterns.md`. For TypeScript or Java
    sources, follow `references/typescript.md` or `references/java.md`: Breeze's own recipes cover
-   Python, C and Rust.
+   Python, C and Rust. Write the proof so it is fast to check (`references/fast-proofs.md`): CI checks
+   it again on every pull request that changes it.
 3. **Record.** When the run has a `REPORT.md`, run `leadline record .code-proof/breeze/<runName>
    --duration <seconds spent>`. `record` refuses runs that are incomplete, for another function, or
    whose theorem does not match the outcome; fix the run rather than the check.
@@ -63,8 +64,10 @@ far as `LEDGER.md` argues the encoding matches the source.
      as it is. Enforced mode fails on inconclusive evidence until a reviewer adds a sign-off, so tell
      the user what blocked the proof: a missing `Assumes:` line, a construct the while language cannot
      express, or a function that does I/O.
-5. **Check.** Run `leadline verify --changed-since <base>` (Lean re-checks the new evidence), then commit
-   `.leadline/evidence/` together with the code change. `.code-proof/` stays out of git.
+5. **Check.** Run `leadline verify --changed-since <base>` (Lean re-checks the new evidence, several at
+   once; a proof that passed before on this machine with the same files, code-proof commit and Lean is
+   not run again), then commit `.leadline/evidence/` together with the code change. `.code-proof/`
+   stays out of git.
 
 ## Rules of the road
 

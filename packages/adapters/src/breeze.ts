@@ -1,11 +1,12 @@
 // The one module that knows code-proof's Breeze formats: the run folder, REPORT.md headlines,
 // Verify.lean theorems, LEDGER.md freeze hashes, and the output of breeze_check.py and
 // breeze_replay.py. An upstream format change should touch this file only (spec: Security and operations).
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import type { Result } from '@leadline/core';
 import { err, ok } from '@leadline/core';
-import type { BreezeReader, BreezeRun, CheckOutcome, ProofChecker, ReplayOutcome } from '@leadline/ports';
+import type { BreezeReader, BreezeRun, CheckCache, CheckOutcome, ProofChecker, ReplayOutcome } from '@leadline/ports';
 import { listFiles } from './fs.ts';
 import type { RunResult, Runner } from './process.ts';
 import { runProcess } from './process.ts';
@@ -159,34 +160,80 @@ export function checkOutcome(stdout: string): CheckOutcome {
 const leanProblem = (r: RunResult): string =>
   r.kind === 'failed' ? r.reason : (r.stderr.trim() || r.stdout.trim() || `exit code ${r.code}`).split('\n', 1).join('');
 
+/** The ledger breeze_check.py reads the freeze hash from: LEDGER.md beside Verify.lean, LEDGER_<sem>.md beside Verify_<sem>.lean. */
+export function ledgerOf(verifyFile: string): string {
+  const semantics = VERIFY.exec(basename(verifyFile))?.[1];
+  return join(dirname(verifyFile), semantics === undefined ? 'LEDGER.md' : `LEDGER_${semantics}.md`);
+}
+
+/** The key a pass is remembered by: every input of breeze_check.py's verdict outside its trusted package. */
+export function recheckKey(verifyFile: string, codeProofCommit: string, toolchain: string): string {
+  const text = (file: string): string | null => (existsSync(file) ? readFileSync(file, 'utf8') : null);
+  const inputs = ['leadline-recheck/1', codeProofCommit, toolchain, text(verifyFile), text(ledgerOf(verifyFile))];
+  return createHash('sha256').update(JSON.stringify(inputs), 'utf8').digest('hex');
+}
+
+function remembered(file: string): CheckOutcome | undefined {
+  try {
+    const { theorem, verdict } = JSON.parse(readFileSync(file, 'utf8')) as { theorem?: unknown; verdict?: unknown };
+    return typeof theorem === 'string' && (verdict === 'proof' || verdict === 'refutation') ? { kind: 'passed', theorem, verdict, cached: true } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Remembers a pass; the cache only saves time, so a failure to write it is ignored. */
+function remember(file: string, theorem: string, verdict: string): void {
+  try {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(`${file}.${process.pid}.tmp`, `${JSON.stringify({ theorem, verdict })}\n`);
+    renameSync(`${file}.${process.pid}.tmp`, file);
+  } catch {
+    // An unwritable cache is a cache miss next time.
+  }
+}
+
 /**
  * Re-checks evidence with code-proof's own checker: Lean compiles the file, then a trusted audit
- * rejects `sorry`, extra axioms, and changes to the frozen specification.
+ * rejects `sorry`, extra axioms, and changes to the frozen specification. With a cache, a pass is
+ * remembered, and the same files at the same code-proof commit and Lean toolchain are not run again.
  */
-export function breezeChecker(breezeDir: string, run: Runner = runProcess): ProofChecker {
+export function breezeChecker(breezeDir: string, run: Runner = runProcess, cache?: CheckCache): ProofChecker {
   const script = join(breezeDir, 'bin', 'breeze_check.py');
+  const toolchain = breezeToolchain(breezeDir) ?? 'unknown';
   let lean: Promise<string | undefined> | undefined;
-  return {
-    async check(verifyFile) {
-      if (!existsSync(script)) {
-        return { kind: 'unavailable', reason: `no Breeze checker at ${script}` };
-      }
-      // Probe where Breeze's package pins its toolchain: elan picks the Lean version from the
-      // `lean-toolchain` file there, and a machine may have no default toolchain at all.
-      lean ??= run('lake', ['--version'], { cwd: join(breezeDir, 'lean'), timeoutMs: 60_000 }).then((r) =>
-        r.kind === 'exited' && r.code === 0 ? undefined : `Lean (lake) is not ready: ${leanProblem(r)}; install it with elan`,
-      );
-      const missing = await lean;
-      if (missing !== undefined) {
-        return { kind: 'unavailable', reason: missing };
-      }
-      const result = await run('python3', [script, verifyFile], { cwd: breezeDir, timeoutMs: 20 * 60_000 });
-      if (result.kind === 'failed') {
-        return { kind: 'unavailable', reason: `breeze_check.py could not run: ${result.reason}` };
-      }
-      return result.code === 2 ? { kind: 'failed', reason: result.stdout.trim() || result.stderr.trim() } : checkOutcome(result.stdout);
-    },
+  const uncached = async (verifyFile: string): Promise<CheckOutcome> => {
+    if (!existsSync(script)) {
+      return { kind: 'unavailable', reason: `no Breeze checker at ${script}` };
+    }
+    // Probe where Breeze's package pins its toolchain: elan picks the Lean version from the
+    // `lean-toolchain` file there, and a machine may have no default toolchain at all.
+    lean ??= run('lake', ['--version'], { cwd: join(breezeDir, 'lean'), timeoutMs: 60_000 }).then((r) =>
+      r.kind === 'exited' && r.code === 0 ? undefined : `Lean (lake) is not ready: ${leanProblem(r)}; install it with elan`,
+    );
+    const missing = await lean;
+    if (missing !== undefined) {
+      return { kind: 'unavailable', reason: missing };
+    }
+    const result = await run('python3', [script, verifyFile], { cwd: breezeDir, timeoutMs: 20 * 60_000 });
+    if (result.kind === 'failed') {
+      return { kind: 'unavailable', reason: `breeze_check.py could not run: ${result.reason}` };
+    }
+    return result.code === 2 ? { kind: 'failed', reason: result.stdout.trim() || result.stderr.trim() } : checkOutcome(result.stdout);
   };
+  const checked = async (verifyFile: string): Promise<CheckOutcome> => {
+    const file = cache === undefined ? undefined : join(cache.dir, `${recheckKey(verifyFile, cache.codeProofCommit, toolchain)}.json`);
+    const hit = file === undefined ? undefined : remembered(file);
+    if (hit !== undefined) {
+      return hit;
+    }
+    const outcome = await uncached(verifyFile);
+    if (file !== undefined && outcome.kind === 'passed') {
+      remember(file, outcome.theorem, outcome.verdict);
+    }
+    return outcome;
+  };
+  return { check: checked };
 }
 
 /** Replay files Breeze's own replay tool runs: Python, C and Rust. */

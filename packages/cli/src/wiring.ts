@@ -1,6 +1,6 @@
 import {
-  breezeChecker, breezeReader, breezeToolchain, createSourceIndexer, cucumberGherkin, findBreeze, nodeFileSystem, nodeGit, nodeHasher,
-  picomatchMatcher, replayRunner, systemClock,
+  breezeChecker, breezeReader, breezeToolchain, cpuCount, createSourceIndexer, cucumberGherkin, findBreeze, nodeFileSystem, nodeGit, nodeHasher,
+  picomatchMatcher, replayRunner, runProcess, systemClock,
 } from '@leadline/adapters';
 import type { Output } from '@leadline/ports';
 import type { Deps } from './deps.ts';
@@ -21,7 +21,8 @@ export function systemDeps(cwd: string, env: Readonly<Record<string, string | un
     breeze: breezeReader,
     findBreeze,
     toolchain: breezeToolchain,
-    checker: (dir) => breezeChecker(dir),
+    checker: (dir, cache) => breezeChecker(dir, runProcess, cache),
+    cpus: cpuCount(),
     replayer: (dir) => replayRunner(dir),
   };
 }

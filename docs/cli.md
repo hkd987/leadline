@@ -46,6 +46,8 @@ Check the manifest is complete and fresh and re-check the evidence; exit 1 on fa
 | --- | --- |
 | `--changed-since <ref>` | Re-check only evidence changed since this git ref; hashes are checked for all. |
 | `--no-recheck` | Check hashes only; skip Lean, the proof checker and replays. The report says so. |
+| `--jobs <n>` | Proof checks to run at once (default: the number of CPU cores). |
+| `--no-cache` | Run every proof check, even one that passed on this machine before with the same files, code-proof commit and Lean toolchain. |
 | `--code-proof <dir>` | code-proof checkout or installed skill at the pinned commit (default: $LEADLINE_CODE_PROOF, .leadline/code-proof, ~/.claude/skills/code-proof or ~/.agents/skills/code-proof). |
 | `--json` | Print machine-readable JSON instead of text. |
 | `--config <file>` | Config file to use (default: leadline.json). |
