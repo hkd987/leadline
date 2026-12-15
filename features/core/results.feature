@@ -32,7 +32,7 @@ Feature: Results and JSON values
   @proves:reader @pattern:total
   Rule: Each read returns a value or records exactly one error, unless an optional field is absent
     Assumes: the object is parsed JSON, so no field holds undefined
-    Assumes: the field path and the keys are any strings
+    Assumes: the field path is any string, and no key names a property every object inherits, such as toString or __proto__
 
     Scenario: a valid field and an invalid one
       Given the JSON object '{"name": "fee", "count": -1}'

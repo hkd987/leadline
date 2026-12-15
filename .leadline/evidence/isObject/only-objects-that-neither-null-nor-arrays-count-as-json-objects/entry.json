@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "symbol": "isObject",
+  "language": "typescript",
+  "file": "packages/core/src/json.ts",
+  "ruleId": "only-objects-that-neither-null-nor-arrays-count-as-json-objects",
+  "rule": "Only objects that are neither null nor arrays count as JSON objects",
+  "pattern": "total",
+  "sourceHash": "sha256:215b8da84b3604db49d8c7d6aa811c3d50d91a711e12f033e45082e422dea320",
+  "ruleHash": "sha256:71c79408cae6fab5de3fa6b31189bb2125dc63cbfd1d663485a1ca296659b7e5",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "isObject_ok",
+  "codeProofCommit": "cfc4616452dbd273e2a14286441f40b89d174c9f",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/isObject/only-objects-that-neither-null-nor-arrays-count-as-json-objects",
+  "recordedAt": "2026-12-15T13:24:53.191Z",
+  "durationSeconds": 360
+}

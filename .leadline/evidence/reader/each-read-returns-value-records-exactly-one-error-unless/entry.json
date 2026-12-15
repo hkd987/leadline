@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "symbol": "reader",
+  "language": "typescript",
+  "file": "packages/core/src/json.ts",
+  "ruleId": "each-read-returns-value-records-exactly-one-error-unless",
+  "rule": "Each read returns a value or records exactly one error, unless an optional field is absent",
+  "pattern": "total",
+  "sourceHash": "sha256:26622db28a956ead0d141fd7e93ee271f1c9019bb1460833b184f885ccb981c2",
+  "ruleHash": "sha256:16f19d389b7f456dbc9ea7a3f115c96f34596344d764e3760ab9d4ca8e0753e3",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "reader_ok",
+  "codeProofCommit": "cfc4616452dbd273e2a14286441f40b89d174c9f",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/reader/each-read-returns-value-records-exactly-one-error-unless",
+  "recordedAt": "2026-12-15T13:32:12.402Z",
+  "durationSeconds": 1500
+}
