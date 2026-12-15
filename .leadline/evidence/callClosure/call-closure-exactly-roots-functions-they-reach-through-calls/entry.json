@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "symbol": "callClosure",
+  "language": "typescript",
+  "file": "packages/core/src/symbols.ts",
+  "ruleId": "call-closure-exactly-roots-functions-they-reach-through-calls",
+  "rule": "The call closure is exactly the roots and the functions they reach through calls",
+  "pattern": "bounds",
+  "sourceHash": "sha256:9b13a14de84fc44712b6be2a9b6dc4ae65fe4b1f298d3a527812dc4e50b174fb",
+  "ruleHash": "sha256:44bfeeb0dda4230d18a0b7308c7579a52109ae9d404f004fa6af000467a7b3fe",
+  "result": "proved",
+  "outcome": "no bug found in the encoding, under assumptions",
+  "lane": "breeze",
+  "theorem": "callClosure_ok",
+  "codeProofCommit": "cfc4616452dbd273e2a14286441f40b89d174c9f",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/callClosure/call-closure-exactly-roots-functions-they-reach-through-calls",
+  "recordedAt": "2026-12-15T14:00:33.005Z",
+  "durationSeconds": 2400
+}

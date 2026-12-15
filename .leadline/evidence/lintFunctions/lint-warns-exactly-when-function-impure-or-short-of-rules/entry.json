@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "symbol": "lintFunctions",
+  "language": "typescript",
+  "file": "packages/core/src/lint.ts",
+  "ruleId": "lint-warns-exactly-when-function-impure-or-short-of-rules",
+  "rule": "Lint warns about a tagged function exactly when it is async, nondeterministic, imports an adapter or has too few rules",
+  "pattern": "total",
+  "sourceHash": "sha256:b26ad168aa3ddb7a26f76a142e4d6b960b5dc705a81188b3150447da4179bc95",
+  "ruleHash": "sha256:3d11e737733cbbc8378a914d82fa5faf37131c223a4de650c4ad85724b79f371",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "lintFunctions_ok",
+  "codeProofCommit": "cfc4616452dbd273e2a14286441f40b89d174c9f",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/lintFunctions/lint-warns-exactly-when-function-impure-or-short-of-rules",
+  "recordedAt": "2026-12-15T14:06:09.532Z",
+  "durationSeconds": 2400
+}
