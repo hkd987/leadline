@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "symbol": "unquotedRuleLines",
+  "language": "typescript",
+  "file": "packages/core/src/text.ts",
+  "ruleId": "adding-lines-text-never-adds-unquoted-rule-line",
+  "rule": "Adding lines to a text never adds an unquoted rule line",
+  "pattern": "monotonic",
+  "sourceHash": "sha256:6bd6d0a7dd8984daa6d0ee444c07cfea0963525f9e0bf940f1206b879593454d",
+  "ruleHash": "sha256:d204960b19085b01d592206952457861391456fabc6bce117e0c8eb9fa7138af",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "unquotedRuleLines_ok",
+  "codeProofCommit": "cfc4616452dbd273e2a14286441f40b89d174c9f",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/unquotedRuleLines/adding-lines-text-never-adds-unquoted-rule-line",
+  "recordedAt": "2026-12-15T14:28:30.293Z",
+  "durationSeconds": 1154
+}
