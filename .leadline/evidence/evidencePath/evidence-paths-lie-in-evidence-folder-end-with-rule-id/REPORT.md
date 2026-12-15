@@ -35,8 +35,8 @@ rule id has the shape `isRuleId` checks.
 ## Evidence
 
 `Verify.lean`, theorem `evidencePath_ok`, proved by weakest precondition with a contract for
-`symbolDir` (its loop invariant as in the run for its own rule, adding that `sd[0..j)` is the
-symbol unchanged or holds an `_`, which rules out the folder name `..`) and two loop
+`symbolDir` (the one proved in the run for its own rule; its clause that `sd[0..s)` is the
+symbol unchanged or holds an `_` is what rules out the folder name `..`) and two loop
 invariants for the copies into `p`. `breeze_check.py`: `PASS evidencePath_ok (wp proof)`, whose
 audit admits no axiom beyond `propext`, `Classical.choice` and `Quot.sound`; it takes about 27
 seconds. The specification was frozen before the first proof attempt (hash in `LEDGER.md`).

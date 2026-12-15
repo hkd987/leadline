@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "symbol": "runName",
+  "language": "typescript",
+  "file": "packages/core/src/paths.ts",
+  "ruleId": "parsing-run-name-gives-back-symbol-folder-rule-id",
+  "rule": "Parsing a run name gives back its symbol folder and rule id",
+  "pattern": "round-trip",
+  "sourceHash": "sha256:69ba84750f910d2a6328de573ace5e7df5f18defa21cb1fab43fdbb9847ccdb6",
+  "ruleHash": "sha256:7845eb1f25cf2c7f41d55bdd95a21fc47ef9847440141708e349a7b277bd5395",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "runName_ok",
+  "codeProofCommit": "cfc4616452dbd273e2a14286441f40b89d174c9f",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/runName/parsing-run-name-gives-back-symbol-folder-rule-id",
+  "recordedAt": "2026-12-15T13:45:36.862Z",
+  "durationSeconds": 1500
+}

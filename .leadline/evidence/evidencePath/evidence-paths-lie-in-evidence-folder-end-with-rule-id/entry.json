@@ -15,6 +15,6 @@
   "codeProofCommit": "cfc4616452dbd273e2a14286441f40b89d174c9f",
   "leanToolchain": "leanprover/lean4:v4.35.0",
   "evidencePath": ".leadline/evidence/evidencePath/evidence-paths-lie-in-evidence-folder-end-with-rule-id",
-  "recordedAt": "2026-12-15T13:36:59.326Z",
+  "recordedAt": "2026-12-15T13:45:36.605Z",
   "durationSeconds": 1800
 }
