@@ -48,3 +48,36 @@ Feature: Evidence states and the CI verdict
       When Leadline summarizes them
       Then the counts sum to 5
       And 2 are "proved"
+
+  @proves:staleReasons @pattern:conservation
+  Rule: Stale evidence gets one reason for each hash that changed
+    Assumes: hashes are compared as opaque strings
+
+    Scenario: both hashes changed
+      Given evidence recorded with the source hash "sha256:a" and the rule hash "sha256:r"
+      When the current hashes are "sha256:b" and "sha256:s"
+      Then the evidence has 2 stale reasons
+
+  @proves:assess @pattern:conservation
+  Rule: Every rule and every entry without a rule is assessed exactly once
+    Assumes: no two rules share a key, and no two entries share a key
+    Assumes: hashes are compared as opaque strings
+
+    Scenario: a missing rule, a proved rule and an orphan
+      Given rules "fee#a" and "fee#b", and proved evidence for "fee#b" and "old#c"
+      When Leadline assesses them
+      Then the assessments are "fee#a missing, fee#b proved, old#c orphaned"
+
+  @proves:verdictFor @pattern:monotonic
+  Rule: Enforced mode never gives a lighter verdict than advisory mode
+    Assumes: the state is one of the eight Leadline states
+
+    Scenario: missing evidence
+      Then a "missing" rule gets "warn" in advisory mode and "fail" in enforced mode
+
+  @proves:verdictName @pattern:total
+  Rule: Each verdict has a name of its own
+    Assumes: each verdict is 0 (pass), 1 (warn) or 2 (fail)
+
+    Scenario: the three verdicts
+      Then the verdicts 0, 1 and 2 are named "pass", "warn" and "fail"
