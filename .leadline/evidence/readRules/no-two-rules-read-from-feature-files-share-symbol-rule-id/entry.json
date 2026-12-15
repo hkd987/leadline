@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "symbol": "readRules",
+  "language": "typescript",
+  "file": "packages/core/src/gherkin.ts",
+  "ruleId": "no-two-rules-read-from-feature-files-share-symbol-rule-id",
+  "rule": "No two rules read from the feature files share a symbol and rule id",
+  "pattern": "bounds",
+  "sourceHash": "sha256:ea21724cc339321435a7d0905c3856817fe8c900ece00b579066e85ab1727754",
+  "ruleHash": "sha256:4a9f94af670be25d6a3d73e23c6e97c1062d6a47d61c3a4b3cbca4faaaf7539a",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "readRules_ok",
+  "codeProofCommit": "cfc4616452dbd273e2a14286441f40b89d174c9f",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/readRules/no-two-rules-read-from-feature-files-share-symbol-rule-id",
+  "recordedAt": "2026-12-15T14:37:07.550Z",
+  "durationSeconds": 1194
+}

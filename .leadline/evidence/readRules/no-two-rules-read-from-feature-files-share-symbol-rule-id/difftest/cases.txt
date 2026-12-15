@@ -1,0 +1,73 @@
+# readRules cases: one case per line, items separated by |: `F <tags>` starts a feature file with
+# those feature-level tags, `R <tags> = <name>` adds a rule with an Assumes line to it, `r ...` one
+# without; `-` is no feature file. First boundary cases (no files, files without rules, the rule's
+# scenario, the unit test, rules readRule skips or refuses, different symbols, texts and ids, the
+# same slug from different texts, an @id equal to a slug, feature-level @proves, alsoProves, three
+# copies, a `#` in a symbol), then 40 random cases (random.Random(0)). No input lies outside pre:
+# pre only asks np >= 0 and that rules with the same symbol and rule id have the same key, which
+# the driver's encoding of every case gives (the key is ruleKey's, a function of the two).
+-
+F
+F | F
+F | R @proves:calculateFee @pattern:bounds = The fee is never negative | F | R @proves:calculateFee @pattern:bounds = The fee is never negative
+F | R @proves:calculateFee @pattern:bounds = Fee is never negative | R @proves:calculateFee @pattern:bounds = Fee is never negative
+F | R @pattern:bounds = The fee is never negative | R @proves:calculateFee @pattern:bounds = The fee is never negative | R @proves:calculateFee @pattern:bounds = The fee is never negative
+F | R @proves:calculateFee = The fee is never negative | R @proves:calculateFee @pattern:bounds = The fee is never negative
+F | R @proves:a @pattern:bounds = x | R @proves:b @pattern:bounds = x
+F | R @proves:a @pattern:bounds = x | R @proves:a @pattern:bounds = y
+F | R @proves:a @pattern:bounds @id:one = x | R @proves:a @pattern:bounds @id:two = x
+F | R @proves:calculateFee @pattern:bounds = The fee is never negative | F | R @proves:calculateFee @pattern:bounds = the fee, is never negative!
+F | R @proves:calculateFee @pattern:bounds = The fee is never negative | R @proves:calculateFee @pattern:bounds = fee never negative
+F | R @proves:a @pattern:bounds @id:x = Something else | R @proves:a @pattern:bounds = x
+F @proves:calculateFee | R @pattern:bounds = Fee rule | F @proves:calculateFee | R @pattern:bounds = Fee rule
+F @proves:a | R @proves:b @pattern:bounds = x | R @pattern:bounds = x | R @proves:a @pattern:bounds = x
+F | R @proves:a @proves:b @pattern:bounds = x | R @proves:a @pattern:bounds = x
+F | R @proves:b @proves:a @pattern:bounds = x | R @proves:a @proves:b @pattern:bounds = x
+F | R @proves:calculateFee @pattern:bounds = x | F | r @proves:calculateFee @pattern:bounds = x | F | R @proves:calculateFee @pattern:bounds = x
+F | R @proves:a#b @pattern:bounds = c | R @proves:a#b @pattern:bounds = c | R @proves:a @pattern:bounds @id:b-c = c
+F | R @proves: @pattern:bounds = x | R @proves: @pattern:bounds = x
+F | R @proves:a @pattern:bounds @id:Bad = x | R @proves:a @pattern:bounds @id:Bad = x
+F | R @proves:a @pattern:wrong = x | R @proves:a @pattern:bounds @pattern:total = x | R @proves:a @pattern:total = x
+F | R @proves:a @pattern:bounds = | R @proves:a @pattern:bounds = x
+F | R @proves:Fees.lateFee(int) @pattern:monotonic = Late fee never decreases | R @proves:Fees.lateFee(long) @pattern:monotonic = Late fee never decreases
+F | R @proves:a @pattern:bounds @id:one @id:two = x | R @proves:a @pattern:bounds @id:one = y | R @proves:a @pattern:bounds @id:one = z
+F @proves:a | F @proves:calculateFee | r @proves:Fees.lateFee(int) @pattern:total = x | R @proves:calculateFee @pattern:wrong = the fee, is never negative! | R @proves:calculateFee @pattern:bounds @pattern:total = x | r @proves:calculateFee @pattern:bounds = Fee is capped
+F @proves:calculateFee | r @proves:a @pattern:bounds @pattern:total = Fee rule | R @proves: @pattern:bounds = The fee is never negative | R @proves:a @proves:b @pattern:bounds @id:x = the fee, is never negative!
+F @proves:calculateFee | F | r @proves:calculateFee @pattern:bounds = The fee is never negative | r @proves:calculateFee @pattern:bounds @id:Bad = The fee is never negative | R @proves:a @pattern:wrong = Fee is capped | R @proves:a @pattern:wrong = Fee rule | F | R @proves:a @proves:b @pattern:bounds = the fee, is never negative! | R @proves:calculateFee @pattern:bounds = Fee rule | R @proves:calculateFee @pattern:bounds = The fee is never negative | R @proves:calculateFee @pattern:wrong @id:fee = Fee is capped
+F | r @proves:a @proves:b @pattern:bounds @pattern:total = Fee rule | R @proves:a @pattern:bounds = Fee rule | R @proves:a @pattern:bounds = | R @proves:a @pattern:bounds = the fee, is never negative!
+F @proves:a | F | R @proves:calculateFee @pattern:bounds @id:Bad = The fee is never negative
+F | R @proves:calculateFee @pattern:total = The fee is never negative | R @pattern:bounds @pattern:total = the fee, is never negative! | R @proves:calculateFee = | R @pattern:wrong @id:fee = x
+F
+F @proves:calculateFee | r @proves:a @proves:b @pattern:bounds = The fee is never negative | R @proves:calculateFee @pattern:total = x | F @proves:a | R @proves:calculateFee @pattern:bounds = the fee, is never negative! | R @proves:a @pattern:wrong = Fee is capped | r @proves:Fees.lateFee(int) @pattern:bounds = | R @proves:a @proves:b @pattern:bounds @pattern:total @id:Bad = | F @proves:calculateFee | R @proves:a @pattern:bounds @id:Bad = Fee rule | R @proves:calculateFee @pattern:bounds = the fee, is never negative! | R @proves:calculateFee =
+F | R @proves:a @proves:b @pattern:total = Fee is capped | R @proves:calculateFee @pattern:bounds = the fee, is never negative! | F @proves:a | r @proves:a @proves:b @pattern:bounds @id:fee = | R @pattern:bounds @id:x = x | r @proves:calculateFee @id:Bad = Fee is capped
+F | F @proves:a | r @proves:a = the fee, is never negative! | R @proves: @pattern:bounds = Fee rule | F @proves:a | R @pattern:bounds = | R @proves: @pattern:bounds @pattern:total = The fee is never negative
+F | r @proves:a @pattern:bounds = Fee rule | r @proves:calculateFee @pattern:bounds = The fee is never negative | F @proves:calculateFee | R @proves: @pattern:bounds = x | F
+F | R @proves: @pattern:bounds = | R @proves:Fees.lateFee(int) @id:fee = Fee is capped
+F | R @proves:a @pattern:bounds = x | R @proves:a @pattern:bounds = x | R @pattern:bounds = the fee, is never negative!
+F @proves:calculateFee | R @proves:a @proves:b @pattern:wrong = The fee is never negative | R @proves:Fees.lateFee(int) @pattern:bounds = the fee, is never negative! | F | r @proves:a @proves:b @pattern:bounds = The fee is never negative | r @proves:calculateFee @pattern:wrong @id:x = x | F @proves:calculateFee
+F | R @proves:a @proves:b @pattern:bounds = | R @proves:calculateFee @pattern:bounds @id:fee = The fee is never negative | R @proves:calculateFee @pattern:bounds = Fee rule | F
+F @proves:calculateFee | r @proves:Fees.lateFee(int) @pattern:bounds @pattern:total = The fee is never negative | R @proves:a @pattern:bounds = Fee rule | R @proves:calculateFee @pattern:bounds = | F | r @proves:Fees.lateFee(int) @pattern:bounds = Fee rule | R @proves:a @pattern:bounds = Fee is capped | r @proves:calculateFee @pattern:bounds = Fee rule | R @proves:a @pattern:wrong = Fee is capped
+F | r @proves:a @proves:b @pattern:total @id:Bad = | R @proves:a @id:x = Fee is capped | R @proves:calculateFee @pattern:bounds = x | R @pattern:wrong = Fee is capped | F | R @proves:a = Fee is capped | R @pattern:bounds = The fee is never negative | R @proves:a @pattern:bounds @id:x = the fee, is never negative!
+F @proves:a | R @proves: @pattern:total @id:Bad = Fee is capped | r @proves:calculateFee @pattern:wrong = the fee, is never negative!
+F @proves:a | R @proves:a @proves:b @pattern:bounds @pattern:total = | R @pattern:bounds = x | R @proves:calculateFee = Fee rule | F @proves:a | R @pattern:bounds = x | r @proves:a @pattern:bounds = Fee rule | R @proves:calculateFee = x
+F | R @proves:Fees.lateFee(int) @pattern:total @id:x = The fee is never negative | R @proves:Fees.lateFee(int) @pattern:bounds = Fee is capped | R @proves:calculateFee @pattern:bounds = the fee, is never negative! | R @proves:a @proves:b = Fee is capped | F @proves:a | R @proves:a @pattern:bounds = Fee rule | R @proves:a @pattern:bounds @id:Bad = The fee is never negative | R @proves:a @proves:b = Fee rule | R @proves:a @pattern:bounds = Fee rule
+F | r @proves:calculateFee @pattern:bounds = Fee is capped | r @proves:a @pattern:bounds = Fee is capped | r @proves:a @proves:b @pattern:bounds = The fee is never negative | R @proves:calculateFee @pattern:total = Fee rule | F @proves:a | R = The fee is never negative | R @proves:a @pattern:bounds = | R @pattern:bounds = The fee is never negative
+F @proves:calculateFee
+F | R @pattern:bounds = x | F @proves:calculateFee | F | r @proves:calculateFee = x
+F @proves:calculateFee | R @pattern:bounds = Fee rule | F @proves:calculateFee | R @proves: @pattern:bounds = The fee is never negative | R @proves: @pattern:bounds @pattern:total = Fee rule | F | R @proves:calculateFee @pattern:bounds @id:Bad = the fee, is never negative!
+F @proves:calculateFee | R @proves:a @proves:b @pattern:bounds = Fee rule | r @proves:calculateFee @pattern:bounds = x
+F @proves:a | R @proves:a @proves:b @pattern:bounds = the fee, is never negative! | F @proves:a | r @proves: @pattern:bounds @id:fee = The fee is never negative | R @proves:a @proves:b @pattern:bounds @id:x = x | F @proves:calculateFee | R @proves:calculateFee @pattern:bounds = The fee is never negative | r @proves: @pattern:bounds @pattern:total = Fee rule | R @proves:calculateFee @pattern:total @id:fee = the fee, is never negative!
+F @proves:calculateFee | R @proves:calculateFee @pattern:bounds @id:x = Fee rule | r @proves:calculateFee @pattern:bounds = Fee is capped | R @proves:Fees.lateFee(int) @pattern:bounds = The fee is never negative | r @proves:a @pattern:wrong = | F @proves:a
+F @proves:a | R @proves: @pattern:total = The fee is never negative | F @proves:calculateFee | F | r @proves:a @proves:b @pattern:wrong @id:fee = The fee is never negative | R @proves:a @pattern:bounds = Fee is capped
+F
+F @proves:calculateFee | R @proves:a @pattern:bounds @id:Bad = the fee, is never negative! | R @proves:calculateFee @pattern:total = Fee is capped | R @proves:calculateFee @pattern:bounds @pattern:total @id:Bad = Fee is capped | r @proves:calculateFee @pattern:total @id:Bad = | F @proves:calculateFee | R @proves:Fees.lateFee(int) @pattern:bounds = The fee is never negative | r @proves:calculateFee @pattern:total @id:fee = the fee, is never negative!
+F @proves:calculateFee | r @proves:Fees.lateFee(int) @pattern:total = Fee rule | R @proves: @pattern:bounds @id:x = Fee rule | F @proves:calculateFee | R @proves:Fees.lateFee(int) @pattern:bounds = x | F @proves:a | R @pattern:wrong = | R @proves:a @proves:b @pattern:bounds = The fee is never negative | R @pattern:bounds = the fee, is never negative!
+F @proves:calculateFee | R @proves:calculateFee @pattern:total @id:x = Fee rule | F | r @proves:a @proves:b @pattern:total = | R @proves:calculateFee @pattern:wrong = the fee, is never negative! | F | r @proves:a @pattern:total @id:fee = Fee rule | R @proves:calculateFee @pattern:bounds @id:x = Fee is capped | R @pattern:total =
+F | R @pattern:bounds = Fee is capped | R @proves:calculateFee @pattern:wrong = Fee rule
+F | r @proves: @pattern:total @id:x = x | R @proves:Fees.lateFee(int) @pattern:bounds = The fee is never negative | R @pattern:bounds = The fee is never negative | R @proves:a @pattern:bounds = Fee rule | F | r @proves:a @proves:b @pattern:wrong = the fee, is never negative! | R @proves:a @pattern:bounds @pattern:total = x | R @proves:a @pattern:wrong @id:x = x | R @pattern:wrong = x
+F | R @proves:a @pattern:bounds = | r @proves:a @pattern:bounds @id:Bad = x | R @proves:Fees.lateFee(int) @pattern:bounds = x | r @proves: @pattern:bounds = Fee rule
+F @proves:a | F @proves:a | R @proves:Fees.lateFee(int) = The fee is never negative | r @proves:calculateFee @pattern:bounds = the fee, is never negative! | r @proves:Fees.lateFee(int) @pattern:bounds @pattern:total = Fee is capped | F @proves:a
+F | R @proves:calculateFee @pattern:bounds = x | R @proves:a @proves:b @pattern:bounds @id:Bad = Fee is capped | r @proves: @pattern:bounds = Fee is capped
+F @proves:a | R @proves:a @pattern:bounds = The fee is never negative | R @proves:calculateFee @pattern:bounds @id:fee = the fee, is never negative! | r @proves:a @pattern:bounds @id:Bad = The fee is never negative | R @proves:calculateFee @pattern:total = | F @proves:calculateFee | R @proves: @pattern:bounds = The fee is never negative | F @proves:calculateFee | R @proves:calculateFee @pattern:bounds @id:x = Fee is capped | R @proves:calculateFee @pattern:bounds = x
+F | R @proves:a @proves:b @pattern:bounds = the fee, is never negative! | F | R @proves:calculateFee @pattern:bounds = Fee rule | r @proves:a @pattern:bounds @pattern:total = The fee is never negative | r @pattern:wrong = Fee rule | F @proves:calculateFee
+F | R @proves:Fees.lateFee(int) @pattern:wrong = x | R @proves:calculateFee @pattern:bounds @pattern:total @id:fee = x | R @proves:a @pattern:total = The fee is never negative
