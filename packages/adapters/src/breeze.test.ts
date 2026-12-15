@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import type { RunResult, Runner } from './process.ts';
+import type { RunOptions, RunResult, Runner } from './process.ts';
 import { breezeChecker, findBreeze, breezeReader, breezeReplay, breezeToolchain, checkOutcome, isEvidenceFile, readWitness, resultOf } from './breeze.ts';
 
 const fixtures = fileURLToPath(new URL('../test/fixtures/breeze/', import.meta.url));
@@ -197,8 +197,8 @@ describe('findBreeze', () => {
 
 function fakeRunner(results: Record<string, RunResult>): Runner & { calls: string[] } {
   const calls: string[] = [];
-  const runner = (command: string, args: readonly string[]): Promise<RunResult> => {
-    calls.push([command, ...args.map((a) => a.split('/').at(-1))].join(' '));
+  const runner = (command: string, args: readonly string[], options: RunOptions): Promise<RunResult> => {
+    calls.push([command, ...args.map((a) => a.split('/').at(-1)), `in ${options.cwd.split('/').at(-1)}`].join(' '));
     return Promise.resolve(results[command] ?? { kind: 'failed', reason: `${command} is not installed`, stdout: '', stderr: '' });
   };
   return Object.assign(runner, { calls });
@@ -221,15 +221,18 @@ describe('breezeChecker', () => {
     });
     const run = fakeRunner({});
     const checker = breezeChecker(codeProofCheckout(), run);
-    expect(await checker.check('/x/Verify.lean')).toEqual({ kind: 'unavailable', reason: 'Lean (lake) is not installed; install it with elan' });
+    expect(await checker.check('/x/Verify.lean')).toEqual({
+      kind: 'unavailable',
+      reason: 'Lean (lake) is not ready: lake is not installed; install it with elan',
+    });
     expect(await checker.check('/y/Verify.lean')).toMatchObject({ kind: 'unavailable' });
-    expect(run.calls).toEqual(['lake --version']);
+    expect(run.calls).toEqual(['lake --version in lean']);
   });
 
   it('runs the checker and reads its verdict', async () => {
     const run = fakeRunner({ lake: exited(0), python3: exited(0, 'breeze-check: PASS f_ok (wp proof)\n') });
     expect(await breezeChecker(codeProofCheckout(), run).check('/x/Verify.lean')).toEqual({ kind: 'passed', theorem: 'f_ok', verdict: 'proof' });
-    expect(run.calls).toEqual(['lake --version', 'python3 breeze_check.py Verify.lean']);
+    expect(run.calls).toEqual(['lake --version in lean', 'python3 breeze_check.py Verify.lean in breeze']);
   });
 
   it('reports usage errors and a checker that cannot start', async () => {
@@ -242,8 +245,17 @@ describe('breezeChecker', () => {
       kind: 'unavailable',
       reason: 'breeze_check.py could not run: python3 is not installed',
     });
-    const broken = fakeRunner({ lake: exited(1) });
-    expect(await breezeChecker(codeProofCheckout(), broken).check('/x')).toMatchObject({ kind: 'unavailable' });
+    const reasons = await Promise.all(
+      [exited(1, '', 'error: no default toolchain configured\nmore'), exited(1, 'on stdout'), exited(3)].map(async (lake) => {
+        const outcome = await breezeChecker(codeProofCheckout(), fakeRunner({ lake })).check('/x');
+        return outcome.kind === 'unavailable' ? outcome.reason : outcome.kind;
+      }),
+    );
+    expect(reasons).toEqual([
+      'Lean (lake) is not ready: error: no default toolchain configured; install it with elan',
+      'Lean (lake) is not ready: on stdout; install it with elan',
+      'Lean (lake) is not ready: exit code 3; install it with elan',
+    ]);
   });
 });
 

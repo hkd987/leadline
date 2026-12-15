@@ -152,6 +152,8 @@ export const javaSpec: LanguageSpec = {
 const PY_NONDETERMINISM = new Set([
   'time.time', 'time.time_ns', 'time.monotonic', 'time.perf_counter', 'datetime.now', 'datetime.utcnow', 'datetime.datetime.now',
   'datetime.datetime.utcnow', 'date.today', 'datetime.date.today', 'uuid.uuid4', 'uuid.uuid1', 'os.urandom',
+  // String hashes change per process (PYTHONHASHSEED) and ids are memory addresses.
+  'hash', 'id',
 ]);
 
 export const pythonSpec: LanguageSpec = {

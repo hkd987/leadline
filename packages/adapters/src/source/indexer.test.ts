@@ -185,7 +185,7 @@ class Fees:
     def _private(self):
         def nested():
             pass
-        return datetime.now()
+        return datetime.now() + hash(self)
 `;
 
   it('finds functions and methods, with decorators in the hash', async () => {
@@ -207,7 +207,7 @@ class Fees:
       nondeterminism: ['time.time'],
     });
     expect(byName(file, 'total')).toMatchObject({ parameterTypes: ['list[int]', '', 'int'], nondeterminism: ['random.randint'] });
-    expect(byName(file, '_private').nondeterminism).toEqual(['datetime.now']);
+    expect(byName(file, '_private').nondeterminism).toEqual(['datetime.now', 'hash']);
   });
 
   it('treats __init__.py as its package and changes the hash with a decorator', async () => {

@@ -7,7 +7,7 @@ import type { Result } from '@leadline/core';
 import { err, ok } from '@leadline/core';
 import type { BreezeReader, BreezeRun, CheckOutcome, ProofChecker, ReplayOutcome } from '@leadline/ports';
 import { listFiles } from './fs.ts';
-import type { Runner } from './process.ts';
+import type { RunResult, Runner } from './process.ts';
 import { runProcess } from './process.ts';
 
 /**
@@ -155,6 +155,10 @@ export function checkOutcome(stdout: string): CheckOutcome {
   return { kind: 'failed', reason: fail?.[1] ?? `unexpected checker output: ${first.slice(0, 200)}` };
 }
 
+/** The first line of what a failed `lake --version` said. */
+const leanProblem = (r: RunResult): string =>
+  r.kind === 'failed' ? r.reason : (r.stderr.trim() || r.stdout.trim() || `exit code ${r.code}`).split('\n', 1).join('');
+
 /**
  * Re-checks evidence with code-proof's own checker: Lean compiles the file, then a trusted audit
  * rejects `sorry`, extra axioms, and changes to the frozen specification.
@@ -167,8 +171,10 @@ export function breezeChecker(breezeDir: string, run: Runner = runProcess): Proo
       if (!existsSync(script)) {
         return { kind: 'unavailable', reason: `no Breeze checker at ${script}` };
       }
-      lean ??= run('lake', ['--version'], { cwd: breezeDir, timeoutMs: 60_000 }).then((r) =>
-        r.kind === 'exited' && r.code === 0 ? undefined : 'Lean (lake) is not installed; install it with elan',
+      // Probe where Breeze's package pins its toolchain: elan picks the Lean version from the
+      // `lean-toolchain` file there, and a machine may have no default toolchain at all.
+      lean ??= run('lake', ['--version'], { cwd: join(breezeDir, 'lean'), timeoutMs: 60_000 }).then((r) =>
+        r.kind === 'exited' && r.code === 0 ? undefined : `Lean (lake) is not ready: ${leanProblem(r)}; install it with elan`,
       );
       const missing = await lean;
       if (missing !== undefined) {
