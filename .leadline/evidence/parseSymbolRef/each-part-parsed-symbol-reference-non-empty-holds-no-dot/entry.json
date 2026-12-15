@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "symbol": "parseSymbolRef",
+  "language": "typescript",
+  "file": "packages/core/src/symbols.ts",
+  "ruleId": "each-part-parsed-symbol-reference-non-empty-holds-no-dot",
+  "rule": "Each part of a parsed symbol reference is non-empty and holds no dot or parenthesis",
+  "pattern": "bounds",
+  "sourceHash": "sha256:0a57f5c23b6b82f4a4fb01ebcd64d0cac6d38e7cfb849cdf599c908c59d82d62",
+  "ruleHash": "sha256:8aa72f7820bfe4c4b006fd6db2469821bad9791e6b2a9cd020d60d79fc54b6ab",
+  "result": "proved",
+  "outcome": "no bug found in the encoding, under assumptions",
+  "lane": "breeze",
+  "theorem": "parseSymbolRef_ok",
+  "codeProofCommit": "cfc4616452dbd273e2a14286441f40b89d174c9f",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/parseSymbolRef/each-part-parsed-symbol-reference-non-empty-holds-no-dot",
+  "recordedAt": "2026-12-15T14:18:29.570Z",
+  "durationSeconds": 2700
+}

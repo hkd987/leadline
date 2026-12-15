@@ -41,6 +41,7 @@ Feature: Rule text
   Rule: Adding lines to a text never adds an unquoted rule line
     Assumes: the added lines follow a line break
     Assumes: the text, the rule text and the Assumes lines are any strings
+    Assumes: String.prototype.normalize follows Unicode NFC, which leaves a carriage return ending a line in place
 
     Scenario: quoting the Assumes line too
       Given a rule "The fee is never negative" that assumes "the cap is set"

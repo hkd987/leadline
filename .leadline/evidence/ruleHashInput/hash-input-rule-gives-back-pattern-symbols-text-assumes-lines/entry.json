@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "symbol": "ruleHashInput",
+  "language": "typescript",
+  "file": "packages/core/src/gherkin.ts",
+  "ruleId": "hash-input-rule-gives-back-pattern-symbols-text-assumes-lines",
+  "rule": "The hash input of a rule gives back its pattern, symbols, text and Assumes lines",
+  "pattern": "round-trip",
+  "sourceHash": "sha256:9a81cf4946b77e03de324b1b0a40c7e73fe1b1ee57062ba0a53f23c0b037fa83",
+  "ruleHash": "sha256:b467ba6d27a286c395113fbb50d1ecf31d8f66127112fdb18ec1c4363591a1dc",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "ruleHashInput_ok",
+  "codeProofCommit": "cfc4616452dbd273e2a14286441f40b89d174c9f",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/ruleHashInput/hash-input-rule-gives-back-pattern-symbols-text-assumes-lines",
+  "recordedAt": "2026-12-15T14:17:10.409Z",
+  "durationSeconds": 2593
+}

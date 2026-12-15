@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "symbol": "parseAssumes",
+  "language": "typescript",
+  "file": "packages/core/src/text.ts",
+  "ruleId": "each-assumes-line-comes-out-trimmed-single-spaced-not-empty",
+  "rule": "Each Assumes line comes out trimmed, single-spaced and not empty",
+  "pattern": "bounds",
+  "sourceHash": "sha256:0c646c0c1a7fcd62730d1a65ba1a1c2dbc7d4a58d5ac47e244c51de2cf213384",
+  "ruleHash": "sha256:aba9dd6e50740b04bbc83b7977e5251263a1f44424bd90b4d5dc3955117eb3f3",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "parseAssumes_ok",
+  "codeProofCommit": "cfc4616452dbd273e2a14286441f40b89d174c9f",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/parseAssumes/each-assumes-line-comes-out-trimmed-single-spaced-not-empty",
+  "recordedAt": "2026-12-15T14:09:30.940Z",
+  "durationSeconds": 1620
+}
