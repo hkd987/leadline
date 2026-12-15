@@ -110,6 +110,10 @@ pnpm affected     # the same, only for projects changed since main
 pnpm leadline -- status   # run the CLI from source on this repository
 ```
 
+Leadline checks its own rules in enforced mode. Changing a function tagged `@proves`, or the
+text of its rule, makes the evidence stale, and `pnpm check` and CI fail until the rule is
+proved again (the `prove` skill of the Claude Code plugin, then `leadline record`).
+
 The code follows a ports-and-adapters layout enforced by [architecture.json](architecture.json):
 `core` (pure, synchronous, total) ← `ports` ← `adapters` ← `cli`. Decisions are recorded in
 [docs/adr](docs/adr).

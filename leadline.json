@@ -15,7 +15,7 @@
     "commit": "9cbd5975b9fc52908368241c27036e5a1c44b74c"
   },
   "policy": {
-    "mode": "advisory",
+    "mode": "enforced",
     "minRulesPerFunction": 1,
     "scope": "tagged"
   },
