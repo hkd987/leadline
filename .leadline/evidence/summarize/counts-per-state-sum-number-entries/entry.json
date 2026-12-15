@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "symbol": "summarize",
+  "language": "typescript",
+  "file": "packages/core/src/state.ts",
+  "ruleId": "counts-per-state-sum-number-entries",
+  "rule": "The counts per state sum to the number of entries",
+  "pattern": "conservation",
+  "sourceHash": "sha256:7a67e5570de4199d92fa99a9b74733620acdaf1838a85b0efed7d787bfebd96d",
+  "ruleHash": "sha256:bbaeebb6bc157b5e544586bebdbb2f248403f4bfe04b59b24785fdd5d5854d2c",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "summarize_ok",
+  "codeProofCommit": "9cbd5975b9fc52908368241c27036e5a1c44b74c",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/summarize/counts-per-state-sum-number-entries",
+  "recordedAt": "2026-12-15T01:32:55.510Z"
+}

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "symbol": "classifyEntry",
+  "language": "typescript",
+  "file": "packages/core/src/state.ts",
+  "ruleId": "every-observation-yields-exactly-one-state",
+  "rule": "Every observation yields exactly one state",
+  "pattern": "total",
+  "sourceHash": "sha256:0351f9d989ce4158eb006b5fada2451a37e33b770830c604832d65669b163240",
+  "ruleHash": "sha256:67b6162a1296d9e4fb64436b1eed60542e242d69f87297f1dc6366d0f2b37043",
+  "result": "proved",
+  "outcome": "no bug found in the encoding",
+  "lane": "breeze",
+  "theorem": "classifyEntry_ok",
+  "codeProofCommit": "9cbd5975b9fc52908368241c27036e5a1c44b74c",
+  "leanToolchain": "leanprover/lean4:v4.35.0",
+  "evidencePath": ".leadline/evidence/classifyEntry/every-observation-yields-exactly-one-state",
+  "recordedAt": "2026-12-15T01:36:03.594Z"
+}
