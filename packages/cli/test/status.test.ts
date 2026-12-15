@@ -12,7 +12,7 @@ describe('leadline status', () => {
     expect(r.out.split('\n')).toEqual([
       'Leadline status (advisory mode; from hashes, nothing re-checked)',
       '',
-      'Rules: 2 (1 proved, 1 missing)',
+      '2 rules: 1 proved, 1 missing',
       '  proved   max3#max3-returns-largest-input   rule proved on model (Breeze)',
       '  missing  slot#slot-defined-for-every-name  no evidence yet',
       '',

@@ -1,7 +1,7 @@
 import type { Config, Entry, FunctionFacts, Hashes, ParsedFeature, Problem, Result, Rule } from '@leadline/core';
 import {
   CONFIG_FILE, ENTRY_FILE, EVIDENCE_DIR, LANGUAGES, callClosure, decodeConfig, decodeEntry, err, matchSymbol, ok, parseSymbolRef,
-  readRules, ruleHashInput, ruleKey,
+  readRules, ruleHashInput, ruleKey, unprovedExports,
 } from '@leadline/core';
 import type { FileSystem, SourceDeclaration, SourceFile } from '@leadline/ports';
 import type { Deps } from './deps.ts';
@@ -168,12 +168,14 @@ export async function analyze(project: Project, deps: Deps): Promise<Result<Anal
   const calls = callGraph(declarations);
   const resolved = new Map<string, Resolved>();
   const facts = new Map<string, FunctionFacts>();
+  const named = new Set<string>();
   for (const rule of read.rules) {
     const found: SourceDeclaration[] = [];
     for (const symbol of [rule.symbol, ...rule.alsoProves]) {
       const match = resolveSymbol(symbol, rule, declarations, project.config);
       if (match.ok) {
         found.push(match.value);
+        named.add(match.value.id);
         const { id, language, file, line, isAsync, nondeterminism } = match.value;
         const imports = sources.value.filter((f) => f.path === file).flatMap((f) => f.imports);
         facts.set(symbol, { id, language, file, line, isAsync, nondeterminism, imports });
@@ -203,6 +205,7 @@ export async function analyze(project: Project, deps: Deps): Promise<Result<Anal
       files: [...new Set(covered.map((d) => d.file))].sort(),
     });
   }
+  problems.push(...unprovedExports(project.config.policy.scope, project.config.policy.mode, declarations, named));
   const entries = await readEntries(project, problems);
   return ok({ rules: read.rules, resolved, entries, facts, problems });
 }

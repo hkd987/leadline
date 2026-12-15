@@ -36,6 +36,10 @@ describe('config', () => {
       schemaVersion: 1, features: ['a'], domain: { java: ['b'] }, codeProof: { commit: 'c' }, policy: { minRulesPerFunction: 2 },
     });
     expect(other.ok && other.value.policy).toEqual({ mode: 'advisory', minRulesPerFunction: 2, scope: 'tagged' });
+    const exported = decodeConfig({
+      schemaVersion: 1, features: ['a'], domain: { java: ['b'] }, codeProof: { commit: 'c' }, policy: { scope: 'exported' },
+    });
+    expect(exported.ok && exported.value.policy.scope).toBe('exported');
   });
 
   it('rejects non-objects', () => {
@@ -65,7 +69,7 @@ describe('config', () => {
         'policy.other: is not a known field',
         'policy.mode: must be one of: advisory, enforced',
         'policy.minRulesPerFunction: must be an integer of at least 1',
-        'policy.scope: must be one of: tagged',
+        'policy.scope: must be one of: tagged, exported',
       ],
     });
   });

@@ -36,7 +36,7 @@ export async function status(inv: Invocation, deps: Deps): Promise<ExitCode> {
     [
       `Leadline status (${mode} mode; from hashes, nothing re-checked)`,
       '',
-      `Rules: ${assessments.length} (${countText(assessments.map((a) => a.state))})`,
+      `${plural(assessments.length, 'rule')}: ${countText(assessments)}`,
       ...columns(assessments.map((a) => [a.state, a.key, detail(a)])).map((l) => `  ${l}`),
       '',
       `Functions: ${functions.length}`,

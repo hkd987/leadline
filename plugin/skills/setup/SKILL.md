@@ -20,6 +20,10 @@ ports-and-adapters layout: rules are proved about the domain core, never about a
      `"!**/*.test.ts"`.
    - `policy.mode`: start with `advisory` (missing or stale evidence warns) and move to `enforced`
      once the team proves rules before pushing.
+   - `policy.scope`: `tagged` (the default) checks the functions that rules name; `exported` also
+     asks for a rule on every exported function in the domain globs, and reports each one without
+     (a warning in advisory mode, a failure in enforced mode). Start with `tagged`.
+   - `policy.minRulesPerFunction`: how many rules each tagged function needs before lint stops warning.
    - `codeProof.commit`: leave the default unless the user pins another code-proof commit; every
      proof is re-checked against this commit's Lean package.
 3. **Explain the tags** with one real rule from their feature files:

@@ -10,11 +10,13 @@ with no LLM calls.
 Leadline wraps code-proof and does not fork it. It adds what code-proof lacks: a mapping from rules to
 functions, a manifest that detects stale proofs, and a deterministic CI check.
 
-> **Status: pre-release.** The CLI, the Claude Code plugin and the GitHub Action work end to end on
-> TypeScript, Java and Python, and Leadline carries its own rules (see [features/core](features/core)).
-> All five of its rules are proved on model (`evaluatePolicy`, `summarize`, `classifyEntry`,
-> `normalizeRuleText` and the `encodeEntry`/`decodeEntry` round trip, in
-> [.leadline/evidence](.leadline/evidence)).
+> **Status: pre-release.** The CLI, the Claude Code plugin and the GitHub Action run end to end, from
+> a rule to a proof re-checked in CI, on TypeScript and Python. Leadline carries its own rules (see
+> [features/core](features/core)), and all five are proved on model: `evaluatePolicy`, `summarize`,
+> `classifyEntry`, `normalizeRuleText` (under assumptions) and the `encodeEntry`/`decodeEntry` round
+> trip, in [.leadline/evidence](.leadline/evidence). [examples/python](examples/python) holds a proof
+> and a replayed counterexample. Java is parsed, linted, hashed and checked for staleness, but no Java
+> rule has been proved with Breeze yet, and the TypeScript and Java examples have no evidence.
 > Nothing is published to npm yet; the plugin and the action run Leadline from this repository.
 
 ## Five minutes with Leadline
@@ -74,6 +76,7 @@ A counterexample is a fact about the real code; a proof is a fact about a model 
 | --- | --- | --- |
 | Refuted, replayed | The real function breaks the rule for a specific input, or the rule is wrong | Running the real code |
 | Proved | The rule holds for every input of the Lean model of the function | The LLM's encoding of the function, a sample-based differential test, the simplifications in `LEDGER.md`, and a human-approved rule |
+| Proved, under assumptions | The same, for the inputs and paths that the rows of `LEDGER.md` marked `under`, or `divergent` with an argument, leave in | The same, plus the argument for each of those rows |
 | Inconclusive | Nothing | Nothing |
 
 Leadline reports a proved rule as "rule proved on model (Breeze)", never as "verified" or
@@ -102,6 +105,7 @@ code-proof commit and Lean; the action passes `--no-cache`, so CI always runs Le
 | stale, missing, orphaned | warn | fail |
 | inconclusive | warn | fail, unless signed off |
 | refuted, recheck-failed, unresolved | fail | fail |
+| an exported domain function with no rule, when `policy.scope` is `exported` | warn | fail |
 
 Exit codes: `0` pass, `1` failed check, `2` usage or config error.
 

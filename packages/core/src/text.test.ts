@@ -34,10 +34,24 @@ describe('slugify', () => {
     expect(slugify('—')).toBe('rule');
   });
 
+  it('drops filler words around a single real word', () => {
+    expect(slugify('It is the cap')).toBe('cap');
+    expect(slugify('The total is to be an amount')).toBe('total-amount');
+  });
+
   it('caps the length at a word boundary', () => {
     const slug = slugify('word '.repeat(40));
     expect(slug.length).toBeLessThanOrEqual(64);
     expect(slug.endsWith('-')).toBe(false);
+  });
+
+  it('keeps a slug of exactly 64 characters whole, and drops the word that would pass 64', () => {
+    // 13 words of four characters and 12 dashes: 64 characters.
+    const words = [...Array.from({ length: 12 }, (_, i) => `w${String(i).padStart(3, '0')}`), 'last'];
+    expect(slugify(words.join(' '))).toBe(words.join('-'));
+    expect(words.join('-')).toHaveLength(64);
+    expect(slugify([...words, 'more'].join(' '))).toBe(words.join('-'));
+    expect(slugify(`${words.slice(0, 12).join(' ')} lasts`)).toBe(words.slice(0, 12).join('-'));
   });
 
   it('always yields a valid rule id', () => {

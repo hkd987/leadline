@@ -14,6 +14,14 @@ export const STATE_TEXT: Readonly<Record<State, string>> = {
   unresolved: 'the @proves symbol matches no domain function',
 };
 
+/** A proof whose Breeze outcome rests on assumptions (`under` rows in LEDGER.md) rather than an exact encoding. */
+export const PROVED_UNDER_ASSUMPTIONS = 'rule proved on model (Breeze), under assumptions: see LEDGER.md';
+
+/** Whether a proved rule rests on assumptions: Breeze's "no bug found in the encoding, under assumptions". */
+export function underAssumptions(a: Assessment): boolean {
+  return a.state === 'proved' && a.entry?.outcome.includes('under assumptions') === true;
+}
+
 export const SCOPE_NOTE =
   'A proved rule holds on Breeze\'s model of the function under its Assumes: lines; it says nothing about I/O, adapters or the deployed system.';
 
@@ -31,7 +39,7 @@ export const isError = (p: Problem): boolean => p.severity === 'error';
 /** The words after the state in a report line. */
 export function detail(a: Assessment, notes: readonly string[] = []): string {
   const signOff = a.state === 'inconclusive' && a.entry?.signOff !== undefined ? [`signed off by ${a.entry.signOff.reviewer}`] : [];
-  const text = a.reasons.length > 0 ? a.reasons : [STATE_TEXT[a.state]];
+  const text = a.reasons.length > 0 ? a.reasons : [underAssumptions(a) ? PROVED_UNDER_ASSUMPTIONS : STATE_TEXT[a.state]];
   return [...text, ...signOff, ...notes].join('; ');
 }
 
@@ -41,10 +49,11 @@ export function columns(rows: readonly (readonly string[])[]): readonly string[]
   return rows.map((row) => row.map((cell, i) => (i === row.length - 1 ? cell : cell.padEnd(width(i)))).join('  '));
 }
 
-/** Counts as "2 proved, 1 stale", leaving out zeros, or "none". */
-export function countText(states: readonly State[]): string {
-  const summary = summarize(states);
-  const parts = STATES.filter((s) => summary[s] > 0).map((s) => `${summary[s]} ${s}`);
+/** Counts as "2 proved (1 under assumptions), 1 stale", leaving out zeros, or "none". */
+export function countText(assessments: readonly Assessment[]): string {
+  const summary = summarize(assessments.map((a) => a.state));
+  const under = assessments.filter(underAssumptions).length;
+  const parts = STATES.filter((s) => summary[s] > 0).map((s) => `${summary[s]} ${s}${s === 'proved' && under > 0 ? ` (${under} under assumptions)` : ''}`);
   return parts.length === 0 ? 'none' : parts.join(', ');
 }
 
@@ -68,7 +77,7 @@ export function assessmentJson(a: Assessment, extra: Record<string, unknown> = {
     state: a.state,
     reasons: a.reasons,
     ...(a.rule === undefined ? {} : { rule: ruleJson(a.rule) }),
-    ...(entry === undefined ? {} : { evidencePath: entry.evidencePath, outcome: entry.outcome, recordedAt: entry.recordedAt }),
+    ...(entry === undefined ? {} : { evidencePath: entry.evidencePath, outcome: entry.outcome, underAssumptions: underAssumptions(a), recordedAt: entry.recordedAt }),
     ...extra,
   };
 }

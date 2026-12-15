@@ -16,7 +16,7 @@ export const MODES = ['advisory', 'enforced'] as const;
 export type Mode = (typeof MODES)[number];
 
 /** Which functions need rules. Only tagged functions are supported in v1. */
-export const SCOPES = ['tagged'] as const;
+export const SCOPES = ['tagged', 'exported'] as const;
 export type Scope = (typeof SCOPES)[number];
 
 export interface Location {

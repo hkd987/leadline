@@ -196,7 +196,7 @@ export async function verify(inv: Invocation, deps: Deps): Promise<ExitCode> {
         ...(results.length === 0 ? ['No rules tagged @proves yet.'] : columns(results.map((r) => [r.a.state, r.a.key, detail(r.a, r.notes)])).map((l) => `  ${l}`)),
         ...(analysis.problems.length > 0 ? ['', 'Problems:', ...analysis.problems.map((p) => `  ${formatProblem(p)}`)] : []),
         '',
-        `${plural(results.length, 'rule')}: ${countText(results.map((r) => r.a.state))}. Verdict: ${verdictName(verdict)}.`,
+        `${plural(results.length, 'rule')}: ${countText(results.map((r) => r.a))}. Verdict: ${verdictName(verdict)}.`,
         recheckText,
         SCOPE_NOTE,
       ].join('\n'),

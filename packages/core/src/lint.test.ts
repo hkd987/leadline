@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FunctionFacts } from './lint.ts';
-import { adapterImport, lintFunctions, resolveRelative } from './lint.ts';
+import { adapterImport, lintFunctions, resolveRelative, unprovedExports } from './lint.ts';
 import type { Rule } from './model.ts';
 
 const inDomain = (path: string) => path.startsWith('src/domain/');
@@ -76,5 +76,26 @@ describe('lintFunctions', () => {
   it('pluralizes the rule count', () => {
     const problems = lintFunctions({ rules: [rule('f', 'a'), rule('f', 'b')], functions: new Map([['f', facts()]]), minRulesPerFunction: 3, inDomain });
     expect(problems.map((p) => p.message)).toEqual(['f: has 2 rules; the policy asks for at least 3']);
+  });
+});
+
+describe('unprovedExports', () => {
+  const functions = [
+    { id: 'src/domain/fee.ts#calculateFee', file: 'src/domain/fee.ts', line: 2, exported: true },
+    { id: 'src/domain/fee.ts#splitEvenly', file: 'src/domain/fee.ts', line: 9, exported: true },
+    { id: 'src/domain/fee.ts#helper', file: 'src/domain/fee.ts', line: 14, exported: false },
+  ];
+  const proved = new Set(['src/domain/fee.ts#calculateFee']);
+
+  it('reports nothing when only tagged functions are in scope', () => {
+    expect(unprovedExports('tagged', 'enforced', functions, proved)).toEqual([]);
+  });
+
+  it('reports each exported function no rule proves, by mode', () => {
+    const message =
+      'src/domain/fee.ts#splitEvenly is exported from the domain, but no rule proves it; policy.scope "exported" asks for a rule on each exported function';
+    const location = { file: 'src/domain/fee.ts', line: 9 };
+    expect(unprovedExports('exported', 'advisory', functions, proved)).toEqual([{ severity: 'warning', code: 'no-rule', message, location }]);
+    expect(unprovedExports('exported', 'enforced', functions, proved)).toEqual([{ severity: 'error', code: 'no-rule', message, location }]);
   });
 });

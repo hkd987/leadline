@@ -1,4 +1,4 @@
-import type { Language, Location, Problem, Rule } from './model.ts';
+import type { Language, Location, Mode, Problem, Rule, Scope } from './model.ts';
 
 /** Facts about one tagged function that lint needs, as a language adapter reports them. */
 export interface FunctionFacts {
@@ -122,4 +122,32 @@ export function lintFunctions(input: LintInput): readonly Problem[] {
     }
   }
   return problems;
+}
+
+/** A function found in the domain globs, whether or not a rule names it. */
+export interface DomainFunction {
+  /** Stable id, such as `src/domain/fee.ts#calculateFee`. */
+  readonly id: string;
+  readonly file: string;
+  readonly line: number;
+  readonly exported: boolean;
+}
+
+/**
+ * With `policy.scope` "exported", each exported function in the domain globs that no rule proves:
+ * a warning in advisory mode and an error in enforced mode, as a rule without evidence would be.
+ * With "tagged", only the functions that rules name are checked, so there is nothing to report.
+ */
+export function unprovedExports(scope: Scope, mode: Mode, functions: readonly DomainFunction[], proved: ReadonlySet<string>): readonly Problem[] {
+  if (scope === 'tagged') {
+    return [];
+  }
+  return functions
+    .filter((f) => f.exported && !proved.has(f.id))
+    .map((f) => ({
+      severity: mode === 'enforced' ? 'error' : 'warning',
+      code: 'no-rule',
+      message: `${f.id} is exported from the domain, but no rule proves it; policy.scope "exported" asks for a rule on each exported function`,
+      location: { file: f.file, line: f.line },
+    }));
 }

@@ -31,6 +31,27 @@ describe('leadline lint', () => {
     ]);
   });
 
+  it('asks for a rule on each exported domain function when policy.scope is "exported"', async () => {
+    const h = await pythonProject();
+    h.write('src/app/domain/extra.py', 'def double(x):\n    return 2 * x\n\n\ndef _private(x):\n    return x\n');
+    const config = JSON.parse(h.read('leadline.json')) as { policy: { mode: string; scope: string } };
+    config.policy.scope = 'exported';
+    h.write('leadline.json', JSON.stringify(config));
+    const problem = (at: string, id: string): string =>
+      `${at}: warning no-rule: ${id} is exported from the domain, but no rule proves it; policy.scope "exported" asks for a rule on each exported function`;
+    expect((await h.run('lint')).out.split('\n')).toEqual([
+      problem('src/app/domain/extra.py:1', 'src/app/domain/extra.py#double'),
+      problem('src/app/domain/max3.py:5', 'src/app/domain/max3.py#max2'),
+      '2 rules on 2 functions: 0 errors, 2 warnings.',
+    ]);
+    config.policy.mode = 'enforced';
+    h.write('leadline.json', JSON.stringify(config));
+    expect((await h.run('lint')).out).toContain('error no-rule: src/app/domain/extra.py#double');
+    const verify = await h.run('verify', '--no-recheck');
+    expect(verify.code).toBe(1);
+    expect(verify.out).toContain('Verdict: fail.');
+  });
+
   it('prints JSON', async () => {
     const h = await pythonProject();
     h.write('features/helpers.feature', FEATURE.replace('Assumes: integers only\n', ''));
